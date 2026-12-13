@@ -22,6 +22,11 @@ function fmtTime(d) {
   return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 function departmentById(id) { return departments.find((d) => d.id === id); }
+function electricalDepartment() {
+  return departments.find((dept) =>
+    (dept.name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase() === "thiết kế điện"
+  );
+}
 function employeeById(id) { return employees.find((e) => e.id === id); }
 function machineById(id) { return machines.find((m) => m.id === id); }
 function taskById(id) { return tasks.find((t) => t.id === id); }
@@ -108,6 +113,8 @@ const PERMISSIONS = {
 
 // Kiểm tra quyền hạn theo action và phòng ban (deptId)
 function hasPermission(action, targetDeptId) {
+  if (action === "department:add" || action === "system:reset") return false;
+  if (!LOGIN_ENABLED && !electricalDepartment()) return false;
   if (!currentUser || !currentUser.accessLevel) return false;
   const userRole = currentUser.accessLevel;
   const userPermissions = PERMISSIONS[userRole] || [];

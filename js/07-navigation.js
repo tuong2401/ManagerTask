@@ -5,6 +5,7 @@
 
 /* ===================== NAVIGATION ===================== */
 function openDepartment(id) {
+  if (id !== electricalDepartment()?.id) return;
   activeDeptId = id;
   deptTab = "dashboard";
   filterId = null;

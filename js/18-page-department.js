@@ -40,7 +40,7 @@ function renderDepartment() {
         <div class="stat"><div class="stat-label">${t("stat_overdue")}</div><div class="stat-value mono ${stats.overdue > 0 ? "warn" : ""}">${stats.overdue}</div></div>
         <div style="display:flex;align-items:center;gap:8px;">
           ${renderLangSwitcher()}
-          <div class="user-chip">${ic("users")}<span class="who"><b>${escapeHtml(currentUser.name)}</b></span><button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button></div>
+          <div class="user-chip">${ic("users")}<span class="who"><b>${escapeHtml(currentUser.name)}</b></span>${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}</div>
         </div>
       </div>
     </div>

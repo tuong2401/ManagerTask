@@ -20,12 +20,21 @@ function renderSyncBar() {
 
 function render() {
   if (!loaded) return;
+  if (!LOGIN_ENABLED) {
+    const dept = electricalDepartment();
+    currentUser = {
+      id: "local-electrical-workspace",
+      name: dept?.name || "Thiết kế Điện",
+      accessLevel: SYSTEM_ROLES.DEPT_MANAGER,
+      departmentId: dept?.id
+    };
+  }
   const app = document.getElementById("app");
   let html = "";
   if (!currentUser) {
     view = "login";
     html = renderLoginPage();
-  } else if (view === "department" && activeDeptId) {
+  } else if (view === "department" && activeDeptId && activeDeptId === electricalDepartment()?.id) {
     html = renderDepartment();
   } else {
     view = "overview";

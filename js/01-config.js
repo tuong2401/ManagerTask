@@ -21,6 +21,8 @@ const FIREBASE_CONFIG = {
   measurementId: "G-NBCQETRQ5G",
 };
 const IS_CONFIGURED = FIREBASE_CONFIG.apiKey !== "1:916020227715:web:65bdb8975e7b75386f75b6";
+// Đổi thành true để bật lại màn hình đăng nhập.
+const LOGIN_ENABLED = false;
 let db = null;
 if (IS_CONFIGURED) {
   firebase.initializeApp(FIREBASE_CONFIG);

@@ -5,13 +5,15 @@
 
 /* ===================== OVERVIEW PAGE ===================== */
 function renderOverviewPage() {
+  const dept = electricalDepartment();
+  const visibleTasks = dept ? deptTasks(dept.id) : [];
   const stats = {
-    total: tasks.length,
-    doing: tasks.filter((t) => t.status === "doing").length,
-    done: tasks.filter((t) => t.status === "done").length,
-    overdue: tasks.filter((t) => isOverdue(t)).length,
+    total: visibleTasks.length,
+    doing: visibleTasks.filter((t) => t.status === "doing").length,
+    done: visibleTasks.filter((t) => t.status === "done").length,
+    overdue: visibleTasks.filter((t) => isOverdue(t)).length,
   };
-  const deptCards = departments.map((d) => {
+  const deptCards = (dept ? [dept] : []).map((d) => {
     const dTasks = deptTasks(d.id);
     const dEmps = deptEmployees(d.id);
     const todoCount = dTasks.filter((t) => t.status === "todo").length;
@@ -59,7 +61,7 @@ function renderOverviewPage() {
       </div>
       <div style="display:flex;align-items:center;gap:12px;">
         ${renderLangSwitcher()}
-        <div class="user-chip">${ic("users")}<span class="who">${t("hello", { name: escapeHtml(currentUser.name) })}</span><button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button></div>
+        <div class="user-chip">${ic("users")}<span class="who">${t("hello", { name: escapeHtml(currentUser.name) })}</span>${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}</div>
       </div>
     </div>
     <div class="toolbar">

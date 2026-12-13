@@ -23,7 +23,10 @@ function exportExcel() {
     alert(t("err_perm_export"));
     return;
   }
-  const taskRows = tasks.map((tItem) => {
+  const dept = electricalDepartment();
+  if (!dept) return;
+  const scopedTasks = deptTasks(dept.id);
+  const taskRows = scopedTasks.map((tItem) => {
     const emp = employeeById(tItem.assigneeId);
     const dept = departmentById(tItem.departmentId);
     const mach = machineById(tItem.machineId);
@@ -41,16 +44,16 @@ function exportExcel() {
     row[t("excel_col_notes")] = tItem.notes || "";
     return row;
   });
-  const empRows = employees.map((e) => {
+  const empRows = deptEmployees(dept.id).map((e) => {
     const row = {};
     row[t("excel_col_emp_code")] = e.code;
     row[t("excel_col_emp_name")] = e.name;
     row[t("excel_col_role")] = e.role;
     row[t("excel_col_dept")] = departmentById(e.departmentId) ? departmentById(e.departmentId).name : "";
-    row[t("excel_col_task_count")] = taskCountFor(e.id);
+    row[t("excel_col_task_count")] = scopedTasks.filter((task) => task.assigneeId === e.id).length;
     return row;
   });
-  const machineRows = machines.map((m) => {
+  const machineRows = deptMachines(dept.id).map((m) => {
     const row = {};
     row[t("excel_col_dept")] = departmentById(m.departmentId) ? departmentById(m.departmentId).name : "";
     row[t("excel_col_machine_name")] = m.name;

@@ -5,6 +5,7 @@
 
 /* ===================== AUTH ===================== */
 function doLogin() {
+  if (!LOGIN_ENABLED) return;
   const code = (document.getElementById("f-login-code").value || "").trim();
   const pass = (document.getElementById("f-login-pass").value || "").trim();
   if (!code || !pass) { loginError = "Vui lòng nhập đầy đủ Mã nhân viên và Mật khẩu."; render(); return; }
@@ -26,6 +27,8 @@ function doLogin() {
 }
 function loginKeydown(e) { if (e.key === "Enter") doLogin(); }
 function logout() {
+  if (!LOGIN_ENABLED) return;
+  taskModalId = null;
   currentUser = null;
   view = "login";
   activeDeptId = null;
