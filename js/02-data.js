@@ -12,27 +12,31 @@
    ======================================================= */
 const PALETTE = ["blue", "teal", "green", "amber", "red", "purple"];
 const STATUS_OPTS = [
-  { key: "todo", label: "Chưa làm", color: "border-strong" },
-  { key: "pending", label: "Đang chờ (pending)", color: "amber" },
-  { key: "doing", label: "Đang làm", color: "teal" },
-  { key: "done", label: "Hoàn thành", color: "green" },
+  { key: "todo", get label() { return t("status_todo"); }, color: "border-strong" },
+  { key: "pending", get label() { return t("status_pending"); }, color: "amber" },
+  { key: "doing", get label() { return t("status_doing"); }, color: "teal" },
+  { key: "done", get label() { return t("status_done"); }, color: "green" },
+  { key: "closed", get label() { return t("status_closed"); }, color: "purple" },
 ];
 const PRIORITY = {
-  high: { label: "Cao", color: "red" },
-  medium: { label: "Trung bình", color: "amber" },
-  low: { label: "Thấp", color: "border-strong" },
+  high: { get label() { return t("pri_high"); }, color: "red" },
+  medium: { get label() { return t("pri_medium"); }, color: "amber" },
+  low: { get label() { return t("pri_low"); }, color: "border-strong" },
 };
 
+
 const seedDepartments = [
-  { id: "d1", name: "Thiết Kế Điện", color: "blue" },
-  { id: "d2", name: "Thiết Kế Cơ Khí", color: "teal" },
-  { id: "d3", name: "Kế Toán", color: "amber" },
+  { id: "d1", name: "Thiết Kế Điện", color: "blue", type: "tech", hasMachine: true },
+  { id: "d2", name: "Thiết Kế Cơ Khí", color: "teal", type: "tech", hasMachine: true },
+  { id: "d3", name: "Kế Toán", color: "amber", type: "office", hasMachine: false },
 ];
 const seedEmployees = [
-  { id: "e1", code: "NV001", name: "Minh Tuấn", role: "Kỹ sư điều khiển", password: "123456", departmentId: "d1", color: "blue" },
-  { id: "e2", code: "NV002", name: "Quốc Bảo", role: "Kỹ thuật viên bảo trì", password: "123456", departmentId: "d1", color: "teal" },
-  { id: "e3", code: "NV003", name: "Thu Hà", role: "Kỹ sư cơ khí", password: "123456", departmentId: "d2", color: "green" },
-  { id: "e4", code: "NV004", name: "Lan Anh", role: "Kế toán viên", password: "123456", departmentId: "d3", color: "amber" },
+  { id: "e1", code: "NV001", name: "Minh Tuấn", role: "Kỹ sư điều khiển", password: "123456", departmentId: "d1", color: "blue", accessLevel: 'employee' },
+  { id: "e2", code: "NV002", name: "Quốc Bảo", role: "Kỹ thuật viên bảo trì", password: "123456", departmentId: "d1", color: "teal", accessLevel: 'employee' },
+  { id: "e3", code: "NV003", name: "Thu Hà", role: "Kỹ sư cơ khí", password: "123456", departmentId: "d2", color: "green", accessLevel: 'employee' },
+  { id: "e4", code: "NV004", name: "Lan Anh", role: "Kế toán viên", password: "123456", departmentId: "d3", color: "amber", accessLevel: 'employee' },
+  { id: "e5", code: "1111", name: "Hoài Nam", role: "Trưởng phòng Điện", password: "111111", departmentId: "d1", color: "amber", accessLevel: 'dept_manager' },
+  { id: "e6", code: "9999", name: "Ban Giám Đốc", role: "Giám đốc", password: "999999", departmentId: "", color: "purple", accessLevel: 'director' },
 ];
 const seedMachines = [
   { id: "m1", departmentId: "d1", name: "Máy A - X197", deliveryDate: "2026-09-15", spec: "TAZMO X197, EFEM 4 slot, EtherCAT servo MR-J5", completed: false },

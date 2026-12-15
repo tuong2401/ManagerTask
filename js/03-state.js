@@ -22,8 +22,25 @@ let loginError = "";
 let calEmpId = null;
 let calMonth = new Date(2026, 7, 1); // tháng hiện hành của app (08/2026)
 
-const COL_LABELS = ["Công việc", "Người phụ trách (PIC)", "Ưu tiên", "Trạng thái", "Ngày Start", "Ngày End", "Deadline", "Ghi chú", ""];
-let colWidths = [220, 150, 100, 150, 105, 105, 105, 190, 90];
+//Sử dụng hàm để luôn lấy nhãn theo ngôn ngữ hiện tại
+function getColLabels() {
+  return [
+    t("col_task"),
+    t("col_pic"),
+    t("col_priority"),
+    t("col_status"),
+    t("col_start"),
+    t("col_end"),
+    t("col_deadline"),
+    t("col_notes"),
+    t("col_progress"),
+    ""
+  ];
+}
+
+const deadlineColIndex = 6;
+const deadlineMinWidth = 154;
+let colWidths = [220, 150, 100, 150, 105, 105, deadlineMinWidth, 190, 110, 90];
 let rowHeights = {};
 
 function startColResize(e, idx) {
@@ -31,14 +48,15 @@ function startColResize(e, idx) {
   const table = document.querySelector("table.tasks");
   const startX = e.clientX;
   const startWidth = colWidths[idx];
+  const minWidth = idx === deadlineColIndex ? deadlineMinWidth : 50;
   const col = table.querySelectorAll("colgroup col")[idx];
   document.body.style.userSelect = "none";
   function onMove(ev) {
-    const w = Math.max(50, startWidth + (ev.clientX - startX));
+    const w = Math.max(minWidth, startWidth + (ev.clientX - startX));
     col.style.width = w + "px";
   }
   function onUp(ev) {
-    const w = Math.max(50, startWidth + (ev.clientX - startX));
+    const w = Math.max(minWidth, startWidth + (ev.clientX - startX));
     colWidths[idx] = w;
     document.body.style.userSelect = "";
     document.removeEventListener("mousemove", onMove);
