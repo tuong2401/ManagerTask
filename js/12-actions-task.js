@@ -13,13 +13,15 @@ async function addTask() {
   const assignee = document.getElementById("f-assignee").value;
   const priority = document.getElementById("f-priority").value;
   const machineId = document.getElementById("f-machine").value;
+  const machineGroup = machineTaskDraft?.machineId === machineId ? machineTaskDraft.group : "";
   const startDate = document.getElementById("f-start").value;
   const endDate = document.getElementById("f-end").value;
   const deadline = document.getElementById("f-deadline").value;
   const notes = document.getElementById("f-notes").value.trim();
   const errEl = document.getElementById("f-error");
   if (!title || !assignee) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
-  tasks.push({ id: uid("t"), title, assigneeId: assignee, departmentId: activeDeptId, machineId: machineId || "", priority, status: "todo", startDate, endDate, deadline, notes });
+  tasks.push({ id: uid("t"), title, assigneeId: assignee, departmentId: activeDeptId, machineId: machineId || "", machineGroup, priority, status: "todo", progress: 0, startDate, endDate, deadline, notes });
+  machineTaskDraft = null;
   showTaskForm = false;
   render();
   await saveData();
@@ -79,7 +81,9 @@ async function reopenTask(id) {
 async function updateField(id, field, value) {
   const t = tasks.find((x) => x.id === id);
   if (!t) return;
-  if (field === 'status') {
+  if (field === 'priority') {
+    if (!canChangeTaskPriority(t) || !Object.hasOwn(PRIORITY, value)) return;
+  } else if (field === 'status') {
     if (!canChangeTaskStatus(t, value)) {
       if (isOverdue(t) && !hasPermission('task:edit')) alert(t("err_task_overdue_locked"));
       else if (value === 'closed' || t.status === 'closed') alert(t("err_perm_status_close"));
@@ -107,11 +111,38 @@ async function updateField(id, field, value) {
 }
 function toggleFilter(id) { filterId = filterId === id ? null : id; render(); }
 
+function parseTaskProgress(value) {
+  if (String(value).trim() === "") return null;
+  const progress = Number(value);
+  return Number.isInteger(progress) && progress >= 0 && progress <= 100 ? progress : null;
+}
+
+async function updateTaskProgress(id, value) {
+  const task = taskById(id);
+  if (!canUpdateTaskProgress(task)) return;
+  const progress = parseTaskProgress(value);
+  if (progress === null) {
+    alert(t("err_task_progress"));
+    render();
+    return;
+  }
+  task.progress = progress;
+  render();
+  await saveData();
+}
+
 function openTaskModal(id) { taskModalId = id; render(); }
 function closeTaskModal() { taskModalId = null; render(); }
 async function saveTaskModal(id) {
   const t = tasks.find((x) => x.id === id);
   if (!t) return;
+  const progressEl = document.getElementById("m-progress");
+  const progress = progressEl && !progressEl.disabled && canUpdateTaskProgress(t)
+    ? parseTaskProgress(progressEl.value) : undefined;
+  if (progress === null) {
+    progressEl.reportValidity();
+    return;
+  }
   const statusEl = document.getElementById("m-status");
   if (statusEl) {
     const newStatus = statusEl.value;
@@ -125,8 +156,9 @@ async function saveTaskModal(id) {
     if (hasPermission('task:edit')) {
       t.title = document.getElementById("m-title").value.trim() || t.title;
       t.assigneeId = document.getElementById("m-assignee").value;
-      t.machineId = document.getElementById("m-machine").value;
-      t.priority = document.getElementById("m-priority").value;
+      const machineId = document.getElementById("m-machine").value;
+      if (machineId !== t.machineId) t.machineGroup = "";
+      t.machineId = machineId;
       t.startDate = document.getElementById("m-start").value;
       t.endDate = document.getElementById("m-end").value;
       t.deadline = document.getElementById("m-deadline").value;
@@ -136,6 +168,9 @@ async function saveTaskModal(id) {
     const notesEl = document.getElementById("m-notes");
     if (notesEl) t.notes = notesEl.value;
   }
+  if (progress !== undefined && t.status !== "todo" && !isTaskFinished(t)) t.progress = progress;
+  const priority = document.getElementById("m-priority")?.value;
+  if (canChangeTaskPriority(t) && Object.hasOwn(PRIORITY, priority)) t.priority = priority;
   taskModalId = null;
   render();
   await saveData();

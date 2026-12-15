@@ -16,4 +16,11 @@ function openDepartment(id) {
   render();
 }
 function backToOverview() { view = "overview"; activeDeptId = null; render(); }
-function setDeptTab(tab) { deptTab = tab; render(); }
+function setDeptTab(tab) {
+  if (tab !== "tasks" && machineTaskDraft) {
+    machineTaskDraft = null;
+    showTaskForm = false;
+  }
+  deptTab = tab;
+  render();
+}

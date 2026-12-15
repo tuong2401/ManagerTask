@@ -7,6 +7,13 @@
 function uid(prefix) { return prefix + Math.random().toString(36).slice(2, 9); }
 function pad2(n) { return String(n).padStart(2, "0"); }
 function taskDueDate(t) { return t.deadline || t.endDate; }
+function isTaskFinished(task) {
+  return task.status === "done" || task.status === "closed";
+}
+function taskProgress(task) {
+  if (isTaskFinished(task)) return 100;
+  return Number.isInteger(task.progress) && task.progress >= 0 && task.progress <= 100 ? task.progress : 0;
+}
 function isOverdue(t) {
   const due = taskDueDate(t);
   if (!due || t.status === "done" || t.status === "closed") return false;
@@ -170,6 +177,14 @@ function canEditTaskNotes(task) {
   if (hasPermission('task:edit', task.departmentId)) return true;
   // Nhân viên phụ trách (PIC) luôn được ghi chú bình thường (kể cả khi quá hạn hay bị closed)
   return task.assigneeId === currentUser.id;
+}
+
+function canChangeTaskPriority(task) {
+  return Boolean(currentUser && task);
+}
+
+function canUpdateTaskProgress(task) {
+  return Boolean(task && task.status !== "todo" && !isTaskFinished(task) && canEditTaskNotes(task));
 }
 
 function canDeleteTask(task) {

@@ -46,7 +46,7 @@ function renderTaskModal() {
             <select id="m-machine" ${!isManager ? "disabled" : ""}><option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machs.map((m) => `<option value="${m.id}" ${m.id === currentTask.machineId ? "selected" : ""}>${escapeHtml(m.name)}</option>`).join("")}</select>
           </div>
           <div class="modal-field"><label class="field-label">${t("form_priority")}</label>
-            <select id="m-priority" ${!isManager ? "disabled" : ""}>
+            <select id="m-priority" ${canChangeTaskPriority(currentTask) ? "" : "disabled"}>
               <option value="high" ${currentTask.priority === "high" ? "selected" : ""}>${t("pri_high")}</option>
               <option value="medium" ${currentTask.priority === "medium" ? "selected" : ""}>${t("pri_medium")}</option>
               <option value="low" ${currentTask.priority === "low" ? "selected" : ""}>${t("pri_low")}</option>
@@ -65,6 +65,12 @@ function renderTaskModal() {
           <div class="modal-field"><label class="field-label">Bộ phận</label><input value="${escapeAttr(dept ? dept.name : "")}" disabled /></div>
         </div>
         <div class="modal-grid full modal-field">
+          <div><label class="field-label" for="m-progress">${t("col_progress")}</label>
+            <input id="m-progress" type="number" min="0" max="100" step="1" required
+              value="${taskProgress(currentTask)}" ${canUpdateTaskProgress(currentTask) ? "" : "disabled"}>
+          </div>
+        </div>
+        <div class="modal-grid full modal-field">
           <div><label class="field-label">${t("form_notes")}</label><textarea id="m-notes" rows="3" ${!canEditNotes ? "disabled" : ""}>${escapeHtml(currentTask.notes || "")}</textarea></div>
         </div>
         <div class="modal-actions">
@@ -73,11 +79,10 @@ function renderTaskModal() {
           </div>
           <div class="modal-actions-right">
             <button onclick="closeTaskModal()">${t("btn_cancel")}</button>
-            ${(isManager || canEditNotes || (isPic && currentTask.status !== 'closed' && !overdue)) ? `<button class="btn-primary" onclick="saveTaskModal('${currentTask.id}')">${t("btn_save")}</button>` : ""}
+            ${(canChangeTaskPriority(currentTask) || isManager || canEditNotes || (isPic && currentTask.status !== 'closed' && !overdue)) ? `<button class="btn-primary" onclick="saveTaskModal('${currentTask.id}')">${t("btn_save")}</button>` : ""}
           </div>
         </div>
       </div>
     </div>
   `;
 }
-  

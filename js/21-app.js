@@ -20,8 +20,8 @@ function renderSyncBar() {
 
 function render() {
   if (!loaded) return;
+  const dept = electricalDepartment();
   if (!LOGIN_ENABLED) {
-    const dept = electricalDepartment();
     currentUser = {
       id: "local-electrical-workspace",
       name: dept?.name || "Thiết kế Điện",
@@ -34,15 +34,31 @@ function render() {
   if (!currentUser) {
     view = "login";
     html = renderLoginPage();
-  } else if (view === "department" && activeDeptId && activeDeptId === electricalDepartment()?.id) {
+  } else if (dept) {
+    if (activeDeptId !== dept.id) {
+      activeDeptId = dept.id;
+      deptTab = "tasks";
+      calEmpId = deptEmployees(dept.id)[0]?.id ?? null;
+    }
+    view = "department";
     html = renderDepartment();
   } else {
-    view = "overview";
-    html = renderOverviewPage();
+    html = `<div class="sync-bar" id="sync-bar"></div>
+      <div class="empty-table">${currentLang === "en" ? "Electrical Design department is unavailable." : "Hiện không tìm thấy phòng Thiết kế Điện."}</div>`;
   }
   if (taskModalId) html += renderTaskModal();
+  const previousTaskList = document.getElementById("task-list-scroll");
+  const taskScrollTop = previousTaskList?.scrollTop ?? 0;
+  const taskScrollLeft = previousTaskList?.scrollLeft ?? 0;
+  app.classList.toggle("app-full-width", Boolean(currentUser && dept));
+  app.classList.toggle("app-task-list", Boolean(currentUser && dept && deptTab === "tasks"));
   app.innerHTML = html;
   renderSyncBar();
+  const taskList = document.getElementById("task-list-scroll");
+  if (taskList) {
+    taskList.scrollTop = taskScrollTop;
+    taskList.scrollLeft = taskScrollLeft;
+  }
 }
 
 /* ===================== INIT ===================== */

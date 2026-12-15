@@ -6,10 +6,7 @@
 /* ===================== DEPARTMENT PAGE ===================== */
 function renderDepartment() {
   const dept = departmentById(activeDeptId);
-  if (!dept) {
-    backToOverview();
-    return "";
-  }
+  if (!dept) return "";
   const dTasks = deptTasks(dept.id);
   const stats = {
     total: dTasks.length,
@@ -25,23 +22,18 @@ function renderDepartment() {
   else body = renderDeptMachinesTab(dept);
 
   return `
-        <div class="header">
-      <div>
-        <div class="title-row">
-          <button class="back-btn" onclick="backToOverview()">${ic("back")} ${t("overview")}</button>
-          <span class="title" style="margin-left:8px">${escapeHtml(dept.name).toUpperCase()}</span>
-        </div>
-        <div class="subtitle">${t("dept_subtitle", { name: escapeHtml(dept.name) })}</div>
-      </div>
+    <main class="department-workspace" aria-label="${escapeAttr(dept.name)}">
+    <div class="header workspace-header">
+      <h1 class="title workspace-title">${escapeHtml(dept.name)}</h1>
       <div class="stats">
         <div class="stat"><div class="stat-label">${t("stat_team_total")}</div><div class="stat-value mono">${stats.total}</div></div>
         <div class="stat"><div class="stat-label">${t("stat_in_progress")}</div><div class="stat-value mono">${stats.doing}</div></div>
         <div class="stat"><div class="stat-label">${t("stat_completed")}</div><div class="stat-value mono">${stats.done}</div></div>
         <div class="stat"><div class="stat-label">${t("stat_overdue")}</div><div class="stat-value mono ${stats.overdue > 0 ? "warn" : ""}">${stats.overdue}</div></div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          ${renderLangSwitcher()}
-          <div class="user-chip">${ic("users")}<span class="who"><b>${escapeHtml(currentUser.name)}</b></span>${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}</div>
-        </div>
+      </div>
+      <div class="workspace-controls">
+        ${renderLangSwitcher()}
+        ${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}
       </div>
     </div>
     <div class="sync-bar" id="sync-bar"></div>
@@ -60,9 +52,10 @@ function renderDepartment() {
         <button class="view-tab ${deptTab === "tasks" ? "active" : ""}" onclick="setDeptTab('tasks')">${ic("clipboard")} ${t("tab_tasks")}</button>
         <button class="view-tab ${deptTab === "machines" ? "active" : ""}" onclick="setDeptTab('machines')">${isOfficeDept(dept) ? ic("folder") : ic("wrench")} ${isOfficeDept(dept) ? t("tab_machines_office") : t("tab_machines_tech")}</button>
       </div>
-      ${hasPermission('data:export') ? `<div class="toolbar-actions"><button class="export-btn" onclick="exportExcel()">${ic("download")} ${t("export_excel")}</button></div>` : ""}
+      ${deptTab === "tasks" && hasPermission('data:export') ? `<div class="toolbar-actions"><button class="export-btn" onclick="exportExcel()">${ic("download")} ${t("export_excel")}</button></div>` : ""}
     </div>
     ${body}
+    </main>
   `;
 }
 
@@ -262,17 +255,19 @@ function renderDeptEmployeesTab(dept) {
 function renderDeptTasksTab(dept) {
   const emps = deptEmployees(dept.id);
   const allDeptTasks = deptTasks(dept.id);
-  const visibleTasks = filterId
+  const priorityOrder = new Map(Object.keys(PRIORITY).map((key, index) => [key, index]));
+  const priorityRank = (task) => priorityOrder.get(task.priority) ?? priorityOrder.get("medium");
+  const visibleTasks = (filterId
     ? allDeptTasks.filter((t) => t.assigneeId === filterId)
-    : allDeptTasks;
+    : allDeptTasks).sort((a, b) => priorityRank(a) - priorityRank(b));
   const filterEmp = filterId ? employeeById(filterId) : null;
   const machineOptions = deptMachines(dept.id)
     .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
     .join("");
 
   return `
-    <div class="layout">
-      <div class="panel">
+    <div class="layout task-list-layout">
+      <div class="panel task-list-filters">
         <div class="panel-head">${ic("users")} ${t("filter_by_emp")}</div>
         ${emps.length === 0 ? `<div class="empty-table">${t("empty_personnel")}</div>` : ""}
         ${emps
@@ -288,13 +283,13 @@ function renderDeptTasksTab(dept) {
           .join("")}
       </div>
 
-      <div>
+      <div class="task-list-content">
         <div class="toolbar">
           <div class="toolbar-left">
             ${filterEmp ? `<span class="filter-chip" onclick="toggleFilter('${filterEmp.id}')">${t("filter_filtering", { name: escapeHtml(filterEmp.name) })} ${ic("x")}</span>` : `<span style="font-size:12.5px;color:var(--text-faint)">${t("filter_hint_click_task")}</span>`}
           </div>
           <div class="toolbar-actions">
-            ${hasPermission('task:create') ? `<button class="add-task-btn" onclick="showTaskForm=!showTaskForm;render()">${ic("plus")}${t("btn_add_task")}</button>` : ""}
+            ${hasPermission('task:create') ? `<button class="add-task-btn" onclick="machineTaskDraft=null;showTaskForm=!showTaskForm;render()">${ic("plus")}${t("btn_add_task")}</button>` : ""}
           </div>
         </div>
 
@@ -317,7 +312,11 @@ function renderDeptTasksTab(dept) {
           </div>
           <div class="task-form-row3">
             <div><label class="field-label">${isOfficeDept(dept) ? t("form_project_attach") : t("form_machine_attach")}</label>
-              <select id="f-machine" style="width:100%"><option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machineOptions}</select>
+              <select id="f-machine" style="width:100%" ${machineTaskDraft ? "disabled" : ""}>
+                ${machineTaskDraft
+                  ? `<option value="${escapeAttr(machineTaskDraft.machineId)}">${escapeHtml(machineById(machineTaskDraft.machineId)?.name || "")} · ${machineGroupLabel(machineTaskDraft.group)}</option>`
+                  : `<option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machineOptions}`}
+              </select>
             </div>
             <div><label class="field-label">${t("form_notes")}</label><textarea id="f-notes" placeholder="${t("form_notes_placeholder")}"></textarea></div>
           </div>
@@ -329,14 +328,14 @@ function renderDeptTasksTab(dept) {
           </div>
           <div class="form-actions" style="max-width:260px">
             <button class="btn-primary" onclick="addTask()">${t("btn_save")}</button>
-            <button class="btn btn-ghost" onclick="showTaskForm=false;render()">${t("btn_cancel")}</button>
+            <button class="btn btn-ghost" onclick="machineTaskDraft=null;showTaskForm=false;render()">${t("btn_cancel")}</button>
             <div id="f-error" class="form-error"></div>
           </div>
         `
             : ""
         }
 
-        <div class="table-wrap">
+        <div class="table-wrap task-list-scroll" id="task-list-scroll" tabindex="0" role="region" aria-label="${t("tab_tasks")}">
           <table class="tasks">
             <colgroup>${colWidths.map((w) => `<col style="width:${w}px">`).join("")}</colgroup>
             <thead>
@@ -351,7 +350,7 @@ function renderDeptTasksTab(dept) {
               </tr>
             </thead>
             <tbody>
-              ${visibleTasks.length === 0 ? `<tr><td colspan="9" class="empty-table">${t("no_tasks_table")}</td></tr>` : ""}
+              ${visibleTasks.length === 0 ? `<tr><td colspan="${colWidths.length}" class="empty-table">${t("no_tasks_table")}</td></tr>` : ""}
               ${visibleTasks
                 .map((task) => {
                   const emp = employeeById(task.assigneeId);
@@ -367,10 +366,15 @@ function renderDeptTasksTab(dept) {
                   // Quản lý được chọn tất cả trạng thái bao gồm closed. Nhân viên không có tuỳ chọn closed.
                   const availableStatusOpts = isManager ? STATUS_OPTS : STATUS_OPTS.filter((s) => s.key !== 'closed');
                   return `
-                  <tr data-task-id="${task.id}" style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
+                  <tr class="${overdue ? "task-row-overdue" : ""}" data-task-id="${task.id}" style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
                     <td class="col-title"><button class="task-title-btn" onclick="openTaskModal('${task.id}')">${escapeHtml(task.title)}</button></td>
                     <td class="col-assignee"><span class="assignee-cell">${emp ? `<span class="dot" style="background:var(--${emp.color})"></span>${escapeHtml(emp.name)}` : t("unassigned")}</span></td>
-                    <td><span class="badge mono" style="color:var(--${prio.color});border-color:var(--${prio.color})">${prio.label}</span></td>
+                    <td><select class="status-select priority-select"
+                      aria-label="${t("col_priority")}" style="color:var(--${prio.color});border-color:var(--${prio.color})"
+                      data-task="${escapeAttr(task.id)}" ${canChangeTaskPriority(task) ? "" : "disabled"}
+                      onchange="updateField(this.dataset.task,'priority',this.value)">
+                      ${Object.entries(PRIORITY).map(([key, option]) => `<option value="${key}" ${option === prio ? "selected" : ""}>${option.label}</option>`).join("")}
+                    </select></td>
                     <td>
                       ${
                         (isManager || (isPic && task.status !== 'closed' && !overdue))
@@ -382,8 +386,23 @@ function renderDeptTasksTab(dept) {
                     </td>
                     <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.startDate || ""}" onchange="updateField('${task.id}','startDate',this.value)" /></td>
                     <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.endDate || ""}" onchange="updateField('${task.id}','endDate',this.value)" /></td>
-                    <td class="col-date ${overdue ? "overdue" : ""}"><input type="date" class="date-edit ${overdue ? "overdue" : ""}" ${!isManager ? "disabled" : ""} value="${task.deadline || ""}" onchange="updateField('${task.id}','deadline',this.value)" />${overdue ? " ⚠" : ""}</td>
+                    <td class="col-date ${overdue ? "overdue" : ""}">
+                      <div class="task-deadline">
+                        <input type="date" class="date-edit ${overdue ? "overdue" : ""}" ${!isManager ? "disabled" : ""} value="${task.deadline || ""}" onchange="updateField('${task.id}','deadline',this.value)" />
+                        ${overdue ? `<span class="deadline-warning" role="img" aria-label="${t("overdue")}" title="${t("overdue")}">⚠</span>` : ""}
+                      </div>
+                    </td>
                     <td class="col-notes"><textarea class="notes-edit" rows="1" placeholder="${t("notes_placeholder")}" ${!canEditNotes ? "disabled" : ""} title="${escapeAttr(task.notes || "")}" onchange="updateField('${task.id}','notes',this.value)">${escapeHtml(task.notes || "")}</textarea></td>
+                    <td><div class="task-progress-cell">
+                      <input type="number" min="0" max="100" step="1" required
+                        aria-label="${t("col_progress")}" value="${taskProgress(task)}"
+                        style="--task-progress-fill:${taskProgress(task)}%"
+                        data-task="${escapeAttr(task.id)}"
+                        ${canUpdateTaskProgress(task) ? "" : "disabled"}
+                        oninput="if(this.validity.valid) this.style.setProperty('--task-progress-fill', this.valueAsNumber + '%')"
+                        onchange="updateTaskProgress(this.dataset.task,this.value)">
+                      <span aria-hidden="true">%</span>
+                    </div></td>
                     <td><div class="actions-cell">
                       <span class="row-resizer" title="${t("drag_row_height")}" onmousedown="startRowResize(event,this)">${ic("grip")}</span>
                       ${canDelete ? `<button class="icon-btn danger" onclick="deleteTask('${task.id}')" aria-label="${t("btn_delete")}">${ic("trash")}</button>` : ""}
@@ -457,6 +476,7 @@ function renderMachineCard(m, dept) {
 }
 function renderDeptMachinesTab(dept) {
   const isOffice = isOfficeDept(dept);
+  if (!isOffice) return renderMachineWorkspace(dept);
   const all = deptMachines(dept.id);
   const active = all.filter((m) => !m.completed);
   const completed = all.filter((m) => m.completed);
