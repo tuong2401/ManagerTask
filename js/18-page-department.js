@@ -87,10 +87,12 @@ function renderDeptEmployeesTab(dept) {
         .join("")
     : `<div class="empty-table" style="padding:16px">${t("empty_dept_employees")}</div>`;
 
+  const editingLeave = showLeaveForm ? leaves.find((leave) => leave.id === editingLeaveId) : null;
+  const leaveDetails = editingLeave?.formDetails;
   const leaveEmpOptions = emps
     .map(
       (e) =>
-        `<option value="${e.id}">${escapeHtml(e.name)} (${escapeHtml(e.code)})</option>`,
+        `<option value="${escapeAttr(e.id)}" ${e.id === editingLeave?.employeeId ? "selected" : ""}>${escapeHtml(e.name)} (${escapeHtml(e.code)})</option>`,
     )
     .join("");
   let visibleLeaves = leaves;
@@ -127,8 +129,13 @@ function renderDeptEmployeesTab(dept) {
         <div class="item-info">
           <div class="item-title">${emp ? escapeHtml(emp.name) : t("deleted_user")} <span class="item-sub">(${fmtDate(l.fromDate)} → ${fmtDate(l.toDate)})</span></div>
           ${l.reason ? `<div class="item-sub">${escapeHtml(l.reason)}</div>` : ""}
+          ${l.formDetails ? `<div class="item-sub">${machineText(...(LEAVE_TYPES[l.formDetails.leaveType] || LEAVE_TYPES.annual))}
+            · ${escapeHtml(l.formDetails.dayCount)} ${machineText("ngày", "days")}</div>` : ""}
         </div>
         <div class="leave-actions">
+          ${canEditLeave(l) ? `<button type="button" data-leave="${escapeAttr(l.id)}" onclick="openLeaveForm(this.dataset.leave)">${machineText("Sửa đơn", "Edit request")}</button>` : ""}
+          ${l.formDetails && (l.status !== "approved" || hasPermission("leave:approve", l.departmentId)) ? `
+            <button type="button" data-leave="${escapeAttr(l.id)}" onclick="sendLeaveToExcel(this.dataset.leave)">${machineText("Lưu lại vào Excel", "Save again to Excel")}</button>` : ""}
           ${
             canApproveThis
               ? `
@@ -202,8 +209,10 @@ function renderDeptEmployeesTab(dept) {
         <div class="dash-card-head">${ic("calendar")} ${t("card_leave_manage")}</div>
         ${
           !showLeaveForm
-            ? `<button class="small-btn" onclick="showLeaveForm=true;render()">${ic("plus")} ${t("btn_create_leave")}</button>`
+            ? `<button class="small-btn" onclick="openLeaveForm()">${ic("plus")} ${t("btn_create_leave")}</button>`
             : `<div class="form" style="margin-top:0;border-top:none;padding-top:0">
+               ${editingLeave ? `<strong>${machineText("Sửa đơn xin nghỉ phép", "Edit leave request")}</strong>` : ""}
+               ${editingLeave?.status === "approved" ? `<div class="machine-meta">${machineText("Nếu thay đổi nội dung, đơn sẽ chuyển về chờ duyệt.", "Changes send this request back for approval.")}</div>` : ""}
                ${
                  hasPermission("leave:approve")
                    ? `<select id="f-lemp"><option value="">${t("select_emp")}</option>${leaveEmpOptions}</select>
@@ -212,15 +221,29 @@ function renderDeptEmployeesTab(dept) {
                      <div style="margin-bottom: 8px; font-weight: 500;">${t("leave_applicant")}: <span style="color:var(--blue)">${escapeHtml(currentUser.name)}</span></div>
                      ${currentUser.accessLevel === 'dept_manager' ? `<div style="color:var(--amber);font-size:0.82em;margin-bottom:6px">${t("leave_director_note")}</div>` : ""}`
                }
-               <div style="display:flex;gap:8px">
-                 <input id="f-lfrom" type="date" style="flex:1" />
-                 <input id="f-lto" type="date" style="flex:1" />
+               <div class="leave-form-fields">
+                 <label>${machineText("Loại nghỉ", "Leave type")}
+                   <select id="f-ltype">${Object.entries(LEAVE_TYPES).map(([key, label]) => `<option value="${key}" ${key === leaveDetails?.leaveType ? "selected" : ""}>${machineText(...label)}</option>`).join("")}</select>
+                 </label>
+                 <label>${machineText("Ngày nộp đơn", "Submission date")}<input id="f-lsubmitted" type="date" value="${escapeAttr(leaveDetails?.submittedDate || leaveToday())}"></label>
+                 <label>${machineText("Bộ phận", "Department")}<input value="${escapeAttr(dept.name)}" readonly></label>
+                 <label>${machineText("Tổ/nhóm", "Team")}<input id="f-lteam" maxlength="80" value="${escapeAttr(leaveDetails?.team || "")}"></label>
+                 <label>${machineText("Nghỉ từ ngày", "Start date")}<input id="f-lfrom" type="date" value="${escapeAttr(editingLeave?.fromDate || "")}"></label>
+                 <label>${machineText("Đến ngày", "End date")}<input id="f-lto" type="date" value="${escapeAttr(editingLeave?.toDate || "")}"></label>
+                 <label>${machineText("Từ giờ", "Start time")}<input id="f-lfrom-time" type="time" value="${escapeAttr(leaveDetails?.fromTime || "")}"></label>
+                 <label>${machineText("Đến giờ", "End time")}<input id="f-lto-time" type="time" value="${escapeAttr(leaveDetails?.toTime || "")}"></label>
+                 <label>${machineText("Số ngày nghỉ", "Leave days")}<input id="f-ldays" type="number" min="0.01" step="0.01" value="${escapeAttr(leaveDetails?.dayCount ?? "")}"></label>
+                 <label>${machineText("Cơm trưa", "Lunch")}
+                   <select id="f-llunch"><option value="">${t("form_choose")}</option><option value="yes" ${leaveDetails?.lunch === "yes" ? "selected" : ""}>${machineText("Có", "Yes")}</option><option value="no" ${leaveDetails?.lunch === "no" ? "selected" : ""}>${machineText("Không", "No")}</option></select>
+                 </label>
+                 <label class="leave-form-reason">${machineText("Lý do", "Reason")}
+                   <textarea id="f-lreason" rows="2" maxlength="500" placeholder="${t("leave_reason_ph")}">${escapeHtml(editingLeave?.reason || "")}</textarea>
+                 </label>
                </div>
-               <input id="f-lreason" placeholder="${t("leave_reason_ph")}" />
-               <div id="f-leave-error" class="form-error"></div>
+               <div id="f-leave-error" class="form-error" role="alert"></div>
                <div class="form-actions">
-                 <button class="btn-primary" onclick="addLeave()">${t("btn_create")}</button>
-                 <button onclick="showLeaveForm=false;render()">${t("btn_cancel")}</button>
+                 <button class="btn-primary" onclick="addLeave()">${t(editingLeave ? "btn_save" : "btn_create")}</button>
+                 <button onclick="closeLeaveForm()">${t("btn_cancel")}</button>
                </div>
              </div>`
         }

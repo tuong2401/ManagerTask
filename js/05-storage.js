@@ -66,4 +66,5 @@ async function saveData() {
   }
   syncing = false;
   renderSyncBar();
+  return !syncError;
 }

@@ -617,9 +617,40 @@
   gap: 12px;
 }
 
-.machine-detail-layout .machine-group-tabs {
-  align-self: flex-start;
+.machine-detail-header,
+.machine-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.machine-detail-header {
+  flex-wrap: wrap;
+}
+
+.machine-detail-name {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.machine-back-btn {
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.machine-edit-btn {
+  display: block;
+  margin-top: 6px;
+  margin-inline-start: auto;
+}
+
+.machine-detail-layout .machine-group-tabs {
+  min-width: 0;
   margin: 0;
 }
 
@@ -1067,4 +1098,43 @@
 
 .dashboard-due-today-card:hover .dashboard-due-today-heading {
   color: var(--blue);
+}
+.dashboard-leave-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-leave-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--blue-soft);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-leave-list .badge {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.leave-form-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.leave-form-fields label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.leave-form-reason {
+  grid-column: 1 / -1;
 }
