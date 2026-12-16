@@ -9,6 +9,8 @@ function openDepartment(id) {
   activeDeptId = id;
   deptTab = "dashboard";
   filterId = null;
+  taskMachineFilter = "";
+  taskSummaryFilter = "total";
   showTaskForm = false; showEmpForm = false; showLeaveForm = false; showMachineForm = false;
   const de = deptEmployees(id);
   calEmpId = de.length ? de[0].id : null;
@@ -17,10 +19,7 @@ function openDepartment(id) {
 }
 function backToOverview() { view = "overview"; activeDeptId = null; render(); }
 function setDeptTab(tab) {
-  if (tab !== "tasks" && machineTaskDraft) {
-    machineTaskDraft = null;
-    showTaskForm = false;
-  }
+  if (tab !== "machines") machineTaskDraft = null;
   deptTab = tab;
   render();
 }

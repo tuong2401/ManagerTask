@@ -10,6 +10,11 @@ function taskDueDate(t) { return t.deadline || t.endDate; }
 function isTaskFinished(task) {
   return task.status === "done" || task.status === "closed";
 }
+function isTaskDueToday(task) {
+  const due = taskDueDate(task);
+  return Boolean(!isTaskFinished(task) && due &&
+    new Date(due + "T00:00:00").toDateString() === new Date().toDateString());
+}
 function taskProgress(task) {
   if (isTaskFinished(task)) return 100;
   return Number.isInteger(task.progress) && task.progress >= 0 && task.progress <= 100 ? task.progress : 0;

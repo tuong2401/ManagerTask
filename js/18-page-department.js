@@ -4,19 +4,31 @@
    ===================================================================== */
 
 /* ===================== DEPARTMENT PAGE ===================== */
+const TASK_SUMMARY_FILTERS = {
+  total: { label: "stat_team_total", matches: () => true },
+  doing: { label: "stat_in_progress", matches: (task) => task.status === "doing" },
+  done: { label: "stat_completed", matches: (task) => task.status === "done" },
+  closed: { label: "status_closed", matches: (task) => task.status === "closed" },
+  overdue: { label: "stat_overdue", matches: isOverdue },
+  dueToday: { label: "filter_due_today", matches: isTaskDueToday },
+};
+
+function openTaskSummary(filter) {
+  if (!Object.hasOwn(TASK_SUMMARY_FILTERS, filter)) return;
+  taskSummaryFilter = filter;
+  filterId = null;
+  taskMachineFilter = "";
+  setDeptTab("tasks");
+  const list = document.getElementById("task-list-scroll");
+  if (list) list.scrollTop = 0;
+}
+
 function renderDepartment() {
   const dept = departmentById(activeDeptId);
   if (!dept) return "";
-  const dTasks = deptTasks(dept.id);
-  const stats = {
-    total: dTasks.length,
-    doing: dTasks.filter((t) => t.status === "doing").length,
-    done: dTasks.filter((t) => t.status === "done").length,
-    overdue: dTasks.filter((t) => isOverdue(t)).length,
-  };
   let body = "";
   if (deptTab === "dashboard")
-    body = renderDashboardBlock(dTasks, deptEmployees(dept.id));
+    body = renderDashboardBlock(dept);
   else if (deptTab === "employees") body = renderDeptEmployeesTab(dept);
   else if (deptTab === "tasks") body = renderDeptTasksTab(dept);
   else body = renderDeptMachinesTab(dept);
@@ -25,16 +37,7 @@ function renderDepartment() {
     <main class="department-workspace" aria-label="${escapeAttr(dept.name)}">
     <div class="header workspace-header">
       <h1 class="title workspace-title">${escapeHtml(dept.name)}</h1>
-      <div class="stats">
-        <div class="stat"><div class="stat-label">${t("stat_team_total")}</div><div class="stat-value mono">${stats.total}</div></div>
-        <div class="stat"><div class="stat-label">${t("stat_in_progress")}</div><div class="stat-value mono">${stats.doing}</div></div>
-        <div class="stat"><div class="stat-label">${t("stat_completed")}</div><div class="stat-value mono">${stats.done}</div></div>
-        <div class="stat"><div class="stat-label">${t("stat_overdue")}</div><div class="stat-value mono ${stats.overdue > 0 ? "warn" : ""}">${stats.overdue}</div></div>
-      </div>
-      <div class="workspace-controls">
-        ${renderLangSwitcher()}
-        ${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}
-      </div>
+      ${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}
     </div>
     <div class="sync-bar" id="sync-bar"></div>
     ${
@@ -52,9 +55,9 @@ function renderDepartment() {
         <button class="view-tab ${deptTab === "tasks" ? "active" : ""}" onclick="setDeptTab('tasks')">${ic("clipboard")} ${t("tab_tasks")}</button>
         <button class="view-tab ${deptTab === "machines" ? "active" : ""}" onclick="setDeptTab('machines')">${isOfficeDept(dept) ? ic("folder") : ic("wrench")} ${isOfficeDept(dept) ? t("tab_machines_office") : t("tab_machines_tech")}</button>
       </div>
-      ${deptTab === "tasks" && hasPermission('data:export') ? `<div class="toolbar-actions"><button class="export-btn" onclick="exportExcel()">${ic("download")} ${t("export_excel")}</button></div>` : ""}
     </div>
     ${body}
+    <div class="workspace-language">${renderLangSwitcher()}</div>
     </main>
   `;
 }
@@ -255,19 +258,36 @@ function renderDeptEmployeesTab(dept) {
 function renderDeptTasksTab(dept) {
   const emps = deptEmployees(dept.id);
   const allDeptTasks = deptTasks(dept.id);
+  const machinesForDept = deptMachines(dept.id);
+  const machinesById = new Map(machinesForDept.map((machine) => [machine.id, machine]));
+  const machineFilter = taskMachineFilter === "__none__" || machinesById.has(taskMachineFilter)
+    ? taskMachineFilter : "";
   const priorityOrder = new Map(Object.keys(PRIORITY).map((key, index) => [key, index]));
   const priorityRank = (task) => priorityOrder.get(task.priority) ?? priorityOrder.get("medium");
-  const visibleTasks = (filterId
-    ? allDeptTasks.filter((t) => t.assigneeId === filterId)
-    : allDeptTasks).sort((a, b) => priorityRank(a) - priorityRank(b));
+  const visibleTasks = allDeptTasks.filter((task) => {
+    if (!TASK_SUMMARY_FILTERS[taskSummaryFilter].matches(task)) return false;
+    if (filterId && task.assigneeId !== filterId) return false;
+    if (machineFilter === "__none__") return !machinesById.has(task.machineId);
+    return !machineFilter || task.machineId === machineFilter;
+  }).sort((a, b) => priorityRank(a) - priorityRank(b));
   const filterEmp = filterId ? employeeById(filterId) : null;
-  const machineOptions = deptMachines(dept.id)
+  const canCreateTask = hasPermission("task:create");
+  const canExportTasks = hasPermission("data:export");
+  const machineOptions = machinesForDept
     .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
     .join("");
 
   return `
     <div class="layout task-list-layout">
       <div class="panel task-list-filters">
+        <div class="task-machine-filter">
+          <label class="field-label" for="task-machine-filter">${t("filter_by_machine")}</label>
+          <select id="task-machine-filter" onchange="taskMachineFilter=this.value;render()">
+            <option value="">${t("filter_all_machines")}</option>
+            <option value="__none__" ${machineFilter === "__none__" ? "selected" : ""}>${t("filter_no_machine")}</option>
+            ${machinesForDept.map((machine) => `<option value="${escapeAttr(machine.id)}" ${machineFilter === machine.id ? "selected" : ""}>${escapeHtml(machine.name)}</option>`).join("")}
+          </select>
+        </div>
         <div class="panel-head">${ic("users")} ${t("filter_by_emp")}</div>
         ${emps.length === 0 ? `<div class="empty-table">${t("empty_personnel")}</div>` : ""}
         ${emps
@@ -284,14 +304,13 @@ function renderDeptTasksTab(dept) {
       </div>
 
       <div class="task-list-content">
-        <div class="toolbar">
+        ${taskSummaryFilter !== "total" || filterEmp ? `<div class="toolbar">
           <div class="toolbar-left">
-            ${filterEmp ? `<span class="filter-chip" onclick="toggleFilter('${filterEmp.id}')">${t("filter_filtering", { name: escapeHtml(filterEmp.name) })} ${ic("x")}</span>` : `<span style="font-size:12.5px;color:var(--text-faint)">${t("filter_hint_click_task")}</span>`}
+            ${taskSummaryFilter !== "total" ? `<button type="button" class="filter-chip"
+              onclick="taskSummaryFilter='total';render()">${t(TASK_SUMMARY_FILTERS[taskSummaryFilter].label)} ${ic("x")}</button>` : ""}
+            ${filterEmp ? `<span class="filter-chip" onclick="toggleFilter('${filterEmp.id}')">${t("filter_filtering", { name: escapeHtml(filterEmp.name) })} ${ic("x")}</span>` : ""}
           </div>
-          <div class="toolbar-actions">
-            ${hasPermission('task:create') ? `<button class="add-task-btn" onclick="machineTaskDraft=null;showTaskForm=!showTaskForm;render()">${ic("plus")}${t("btn_add_task")}</button>` : ""}
-          </div>
-        </div>
+        </div>` : ""}
 
         ${
           showTaskForm
@@ -312,12 +331,14 @@ function renderDeptTasksTab(dept) {
           </div>
           <div class="task-form-row3">
             <div><label class="field-label">${isOfficeDept(dept) ? t("form_project_attach") : t("form_machine_attach")}</label>
-              <select id="f-machine" style="width:100%" ${machineTaskDraft ? "disabled" : ""}>
-                ${machineTaskDraft
-                  ? `<option value="${escapeAttr(machineTaskDraft.machineId)}">${escapeHtml(machineById(machineTaskDraft.machineId)?.name || "")} · ${machineGroupLabel(machineTaskDraft.group)}</option>`
-                  : `<option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machineOptions}`}
+              <select id="f-machine" style="width:100%" ${isOfficeDept(dept) ? "" : `onchange="document.getElementById('f-machine-task-type').disabled=!this.value"`}>
+                <option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machineOptions}
               </select>
             </div>
+            ${isOfficeDept(dept) ? "" : `<div>
+              <label class="field-label" for="f-machine-task-type">${machineText("Loại công việc của máy", "Machine task type")}</label>
+              <select id="f-machine-task-type" style="width:100%" disabled>${machineTaskTypeOptions()}</select>
+            </div>`}
             <div><label class="field-label">${t("form_notes")}</label><textarea id="f-notes" placeholder="${t("form_notes_placeholder")}"></textarea></div>
           </div>
           <div class="task-form-row2">
@@ -328,7 +349,7 @@ function renderDeptTasksTab(dept) {
           </div>
           <div class="form-actions" style="max-width:260px">
             <button class="btn-primary" onclick="addTask()">${t("btn_save")}</button>
-            <button class="btn btn-ghost" onclick="machineTaskDraft=null;showTaskForm=false;render()">${t("btn_cancel")}</button>
+            <button class="btn btn-ghost" onclick="showTaskForm=false;render()">${t("btn_cancel")}</button>
             <div id="f-error" class="form-error"></div>
           </div>
         `
@@ -366,8 +387,11 @@ function renderDeptTasksTab(dept) {
                   // Quản lý được chọn tất cả trạng thái bao gồm closed. Nhân viên không có tuỳ chọn closed.
                   const availableStatusOpts = isManager ? STATUS_OPTS : STATUS_OPTS.filter((s) => s.key !== 'closed');
                   return `
-                  <tr class="${overdue ? "task-row-overdue" : ""}" data-task-id="${task.id}" style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
+                  <tr class="task-list-row ${overdue ? "task-row-overdue" : ""}" data-task-id="${escapeAttr(task.id)}"
+                    onclick="openTaskFromRow(event,this.dataset.taskId)"
+                    style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
                     <td class="col-title"><button class="task-title-btn" onclick="openTaskModal('${task.id}')">${escapeHtml(task.title)}</button></td>
+                    <td>${escapeHtml(machinesById.get(task.machineId)?.name || t("filter_no_machine"))}</td>
                     <td class="col-assignee"><span class="assignee-cell">${emp ? `<span class="dot" style="background:var(--${emp.color})"></span>${escapeHtml(emp.name)}` : t("unassigned")}</span></td>
                     <td><select class="status-select priority-select"
                       aria-label="${t("col_priority")}" style="color:var(--${prio.color});border-color:var(--${prio.color})"
@@ -414,6 +438,11 @@ function renderDeptTasksTab(dept) {
             </tbody>
           </table>
         </div>
+        ${canCreateTask || canExportTasks ? `<div class="toolbar-actions task-list-actions">
+          ${canExportTasks ? `<button type="button" class="export-btn" onclick="exportExcel()">${ic("download")} ${t("export_excel")}</button>` : ""}
+          ${canCreateTask ? `<button type="button" class="add-task-btn"
+            onclick="showTaskForm=!showTaskForm;render();document.getElementById('f-title')?.focus()">${ic("plus")} ${t("btn_add_task")}</button>` : ""}
+        </div>` : ""}
       </div>
     </div>
   `;

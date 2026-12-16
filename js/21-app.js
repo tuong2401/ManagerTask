@@ -11,11 +11,9 @@ function renderSyncBar() {
     el.innerHTML = `<div class="demo-banner">${ic("alert")} ${t("view_mode_demo")}</div>`;
     return;
   }
-  const timeStr = lastSync ? fmtTime(lastSync) : "";
-  const statusNote = syncing ? t("sync_saving") : lastSync ? t("sync_updated_at", { time: timeStr }) : "";
-  el.innerHTML = `<span class="shared-note">${ic("users")} ${t("sync_shared_note")} ${statusNote}${syncError
-    ? `<span class="sync-error"> · ${syncError}</span>`
-    : ""}</span>`;
+  el.innerHTML = syncError
+    ? `<span class="sync-error" role="alert">${escapeHtml(syncError)}</span>`
+    : "";
 }
 
 function render() {
@@ -37,6 +35,8 @@ function render() {
   } else if (dept) {
     if (activeDeptId !== dept.id) {
       activeDeptId = dept.id;
+      taskMachineFilter = "";
+      taskSummaryFilter = "total";
       deptTab = "tasks";
       calEmpId = deptEmployees(dept.id)[0]?.id ?? null;
     }
@@ -50,6 +50,8 @@ function render() {
   const previousTaskList = document.getElementById("task-list-scroll");
   const taskScrollTop = previousTaskList?.scrollTop ?? 0;
   const taskScrollLeft = previousTaskList?.scrollLeft ?? 0;
+  const previousMachineTab = document.getElementById("machine-tab-scroll");
+  const machineTabScrollTop = previousMachineTab?.scrollTop ?? 0;
   app.classList.toggle("app-full-width", Boolean(currentUser && dept));
   app.classList.toggle("app-task-list", Boolean(currentUser && dept && deptTab === "tasks"));
   app.innerHTML = html;
@@ -58,6 +60,11 @@ function render() {
   if (taskList) {
     taskList.scrollTop = taskScrollTop;
     taskList.scrollLeft = taskScrollLeft;
+  }
+  const machineTab = document.getElementById("machine-tab-scroll");
+  if (machineTab && previousMachineTab?.dataset.machine === machineTab.dataset.machine &&
+      previousMachineTab.dataset.group === machineTab.dataset.group) {
+    machineTab.scrollTop = machineTabScrollTop;
   }
 }
 
