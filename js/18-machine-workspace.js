@@ -14,6 +14,7 @@ const MACHINE_DETAIL_TABS = {
   journal: ["Nhật ký", "Journal"],
 };
 const MACHINE_TASK_GROUPS = Object.keys(MACHINE_GROUPS).filter((key) => key !== "spec");
+const MACHINE_PROGRESS_GROUPS = MACHINE_TASK_GROUPS.filter((key) => key !== "meetings");
 const MECHANICAL_DRAWING_SECTIONS = {
   layout: { label: ["Bản vẽ Layout", "Layout drawings"], task: "Vẽ Layout" },
   detail: { label: ["Bản vẽ chi tiết", "Detail drawings"], task: "Vẽ bản vẽ chi tiết" },
@@ -25,7 +26,7 @@ const DRAWING_FOLDER_TYPES = {
     { key: "mechanical3d", label: ["Bản vẽ 3D", "3D drawings"] },
     { key: "mechanical", label: ["Thư mục cơ khí chung", "Shared mechanical folder"], legacy: true },
   ],
-  electrical: [{ key: "electrical", label: ["Bản vẽ điện / I/O", "Electrical / I/O drawings"] }],
+  electrical: [{ key: "electrical", label: MACHINE_GROUPS.electrical }],
 };
 
 let selectedMachineId = null;
@@ -59,26 +60,42 @@ function machineTaskClassification(value) {
   return { machineGroup: group, mechanicalSection: section };
 }
 
-function addMechanicalDefaults(machine) {
-  if (machine.mechanicalDefaultsCreated || !hasPermission("task:create", machine.departmentId)) return false;
-  for (const [section, definition] of Object.entries(MECHANICAL_DRAWING_SECTIONS)) {
-    const id = `${machine.id}-mechanical-${section}`;
-    if (taskById(id)) continue;
-    tasks.push({
-      id, title: definition.task, departmentId: machine.departmentId, machineId: machine.id,
-      machineGroup: "mechanical", mechanicalSection: section, assembly: "", assigneeId: "",
-      status: "todo", priority: "medium", progress: 0,
-      startDate: "", endDate: "", deadline: "", notes: "",
-    });
+function addMachineDrawingDefaults(machine) {
+  if (!hasPermission("task:create", machine.departmentId)) return false;
+  const defaultsByGroup = [
+    {
+      group: "mechanical", flag: "mechanicalDefaultsCreated",
+      entries: Object.entries(MECHANICAL_DRAWING_SECTIONS).map(([key, item]) => [key, item.task]),
+    },
+    {
+      group: "electrical", flag: "electricalDefaultsCreated",
+      entries: [["drawings", "Bản vẽ điện"], ["io-layout", "Bản vẽ lắp I/O"]],
+    },
+  ];
+  let changed = false;
+  for (const { group, flag, entries } of defaultsByGroup) {
+    if (machine[flag]) continue;
+    for (const [key, title] of entries) {
+      const id = `${machine.id}-${group}-${key}`;
+      if (taskById(id)) continue;
+      if (group === "electrical" && tasks.some((task) => task.machineId === machine.id &&
+          task.machineGroup === group && normalizeMachineSearch(task.title || "") === normalizeMachineSearch(title))) continue;
+      appendTask({
+        id, title, departmentId: machine.departmentId, machineId: machine.id, machineGroup: group,
+        mechanicalSection: group === "mechanical" ? key : "", assembly: "", assigneeId: "",
+        startDate: "", endDate: "", deadline: "", notes: "",
+      });
+    }
+    machine[flag] = true;
+    changed = true;
   }
-  machine.mechanicalDefaultsCreated = true;
-  return true;
+  return changed;
 }
 
 async function selectWorkspaceMachine(id) {
   const machine = id ? machineById(id) : null;
   if (id && machine?.departmentId !== activeDeptId) return;
-  const addedDefaults = machine && addMechanicalDefaults(machine);
+  const addedDefaults = machine && addMachineDrawingDefaults(machine);
   selectedMachineId = id;
   selectedMachineGroup = id ? "overview" : "";
   selectedMechanicalSection = "";
@@ -184,7 +201,7 @@ async function saveWorkspaceMachine(event) {
   else {
     const newMachine = { id: uid("m"), departmentId: dept.id, completed: false, ...details };
     machines.push(newMachine);
-    addMechanicalDefaults(newMachine);
+    addMachineDrawingDefaults(newMachine);
   }
   editingMachine = false;
   render();
@@ -231,23 +248,33 @@ function renderMachineProgress(progress) {
     </div>`;
 }
 
-function machineScheduleStatus(machine, progress) {
-  const done = progress.total ? progress.done === progress.total : Boolean(machine.completed);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const late = !done && (progress.late > 0 ||
-    (machine.deliveryDate && new Date(machine.deliveryDate + "T00:00:00") < today));
-  if (done) return "done";
-  if (late) return "late";
-  return progress.total ? "doing" : "empty";
+function machineDeliveryProgress(machine, items, now = new Date()) {
+  items = items.filter((task) => !MACHINE_GROUPS[task.machineGroup] || MACHINE_PROGRESS_GROUPS.includes(task.machineGroup));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const delivery = machine.deliveryDate ? new Date(machine.deliveryDate + "T00:00:00") : null;
+  const pastDelivery = Boolean(delivery && delivery < today);
+  const open = items.filter((task) => !isTaskFinished(task));
+  const late = open.filter((task) => {
+    const due = taskDueDate(task);
+    const plannedDate = due ? new Date(due + "T00:00:00") : null;
+    return pastDelivery || Boolean(plannedDate && (plannedDate < today || (delivery && plannedDate > delivery)));
+  }).length;
+  const total = items.length;
+  const done = total - open.length;
+  const finished = total ? done === total : Boolean(machine.completed);
+  const status = finished ? "done" : late || pastDelivery ? "late" : total ? "doing" : "empty";
+  return {
+    total, done, remaining: open.length, late, status, pastDelivery,
+    doing: open.filter((task) => task.status === "doing").length,
+    percent: total ? Math.floor(done / total * 100) : 0,
+  };
 }
 
 function renderMachineIdentity(machine, progress) {
-  const status = machineScheduleStatus(machine, progress);
   return `
     <div class="machine-head">
       <strong class="machine-name">${escapeHtml(machine.name)}</strong>
-      ${renderMachineScheduleBadge(status)}
+      ${renderMachineScheduleBadge(progress.status)}
     </div>
     <div class="machine-meta">
       ${machineText("Mã đơn hàng", "Order number")}: ${escapeHtml(machine.po || "—")} ·
@@ -415,8 +442,10 @@ function renderMachineSpec(machine) {
 
 function renderMachineTaskRows(items, group) {
   if (!items.length) return `<div class="empty-table">${t("no_tasks_table")}</div>`;
+  const showProgress = MACHINE_PROGRESS_GROUPS.includes(group);
+  const columns = ["col_task", "col_pic", ...(showProgress ? ["col_progress"] : []), "col_status"];
   return `<div class="table-wrap"><table class="machine-task-rows">
-    <thead><tr>${["col_task", "col_pic", "col_progress", "col_status"].map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
+    <thead><tr>${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
     <tbody>${items.map((task) => {
     const progress = taskProgress(task);
     const overdue = isOverdue(task);
@@ -426,10 +455,10 @@ function renderMachineTaskRows(items, group) {
       <td><button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
         onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button></td>
       <td>${escapeHtml(employeeById(task.assigneeId)?.name || t("unassigned"))}</td>
-      <td><span class="machine-progress">
+      ${showProgress ? `<td><span class="machine-progress">
         <progress value="${progress}" max="100" aria-label="${t("col_progress")}"></progress>
         <strong>${progress}%</strong>
-      </span></td>
+      </span></td>` : ""}
       <td>
         <span class="badge mono" style="color:var(--${statusInfo(task.status).color});border-color:currentColor">${machineTaskStatus(task, group)}</span>
         ${overdue ? `<span class="machine-meta machine-late">${t("overdue")}</span>` : ""}
@@ -553,6 +582,7 @@ function renderMachineGroup(machine, group, items) {
       ${renderMachineTaskDraft(machine, group)}
       ${folderControls}
     </section>`;
+  if (!MACHINE_PROGRESS_GROUPS.includes(group)) return groupContent;
   return `<div class="machine-dashboard">
     ${renderMachineProgressDashboard(progress, progressTitle)}
     <div class="machine-group-body">${groupContent}</div>
@@ -586,18 +616,32 @@ function renderTaskProgressDonut(progress) {
     overdueCount: progress.late, total: progress.total });
 }
 
-function renderMachineProgressDashboard(progress, title) {
+function renderMachineDeliveryDonut(progress, size = 144, thickness = 17) {
+  const segments = [
+    { label: t("stat_completed"), color: "green", value: progress.done },
+    { label: machineText("Chưa hoàn thành", "Incomplete"), color: "border-strong", value: progress.remaining - progress.late },
+    { label: machineText("Trễ hoặc vượt ngày giao", "Late or scheduled after delivery"), color: "red", value: progress.late },
+  ];
+  return buildDonut(segments, { size, thickness, centerLabel: progress.percent + "%", total: progress.total });
+}
+
+function renderMachineProgressDashboard(progress, title, machine = null) {
   return `<section class="machine-card machine-overall-progress">
     <h3>${escapeHtml(title)}</h3>
     <div class="machine-overall-chart">
-      ${renderTaskProgressDonut(progress)}
+      ${machine ? renderMachineDeliveryDonut(progress) : renderTaskProgressDonut(progress)}
     </div>
     <dl class="machine-progress-metrics">
       <div><dt>${machineText("Tổng công việc", "Total tasks")}</dt><dd>${progress.total}</dd></div>
       <div><dt>${t("stat_completed")}</dt><dd>${progress.done}</dd></div>
-      <div><dt>${t("stat_in_progress")}</dt><dd>${progress.doing}</dd></div>
-      <div><dt>${t("stat_overdue")}</dt><dd class="${progress.late ? "machine-late" : ""}">${progress.late}</dd></div>
+      <div><dt>${machine ? machineText("Chưa hoàn thành", "Incomplete") : t("stat_in_progress")}</dt>
+        <dd>${machine ? progress.remaining : progress.doing}</dd></div>
+      <div><dt>${machine ? machineText("Trễ hoặc vượt ngày giao", "Late or beyond delivery") : t("stat_overdue")}</dt>
+        <dd class="${progress.late ? "machine-late" : ""}">${progress.late}</dd></div>
     </dl>
+    ${machine ? `<div class="machine-meta">
+      ${t("machine_delivery_date", { date: fmtDate(machine.deliveryDate) })} · ${renderMachineScheduleBadge(progress.status)}
+    </div>` : ""}
   </section>`;
 }
 
@@ -605,29 +649,37 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const cardGroups = ["mechanical", "electrical", "purchasing", "testing", "shipping", "spec", "meetings"];
   if (groupItems("other").length) cardGroups.push("other");
   const specs = getMachineSpecs(machine);
-  const linkedSpecs = specs.filter((spec) => machineFolderUrl(spec.folder || "")).length;
   const overdue = items.filter(isOverdue).sort((a, b) => taskDueDate(a).localeCompare(taskDueDate(b)));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const upcoming = groupItems("meetings")
     .filter((task) => task.startDate && !isTaskFinished(task) && new Date(task.startDate + "T00:00:00") >= today)
     .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
-  const overall = machineProgress(items);
+  const overall = machineDeliveryProgress(machine, items);
 
   return `<div class="machine-dashboard">
     <aside class="machine-dashboard-info">
       <div class="machine-card machine-detail-summary">
         ${renderMachineIdentity(machine, overall)}
+        ${canEdit ? `<button type="button" class="machine-edit-btn" aria-label="${machineText("Sửa thông tin máy", "Edit machine")}" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
       </div>
       ${editingMachine && canEdit ? renderWorkspaceMachineForm(machine) : ""}
-      ${renderMachineProgressDashboard(overall, machineText("Tiến độ của máy", "Machine progress"))}
+      ${renderMachineProgressDashboard(overall, machineText("Tiến độ của máy", "Machine progress"), machine)}
     </aside>
     <div class="machine-overview">
     <div class="machine-overview-grid">
       ${cardGroups.map((key) => {
-        const progress = key === "spec"
-          ? { total: specs.length, done: linkedSpecs, percent: specs.length ? Math.round(linkedSpecs / specs.length * 100) : 0, late: 0 }
-          : machineProgress(groupItems(key));
+        if (!MACHINE_PROGRESS_GROUPS.includes(key)) {
+          const count = key === "spec" ? specs.length : groupItems(key).length;
+          return `<button type="button" class="machine-card machine-list-card overview-group-card"
+            data-group="${key}" onclick="setMachineDetailTab(this.dataset.group)">
+            <span class="overview-group-label">
+              <strong class="machine-name">${machineGroupLabel(key)}</strong>
+              <span class="machine-meta">${count} ${key === "spec" ? machineText("tài liệu", "documents") : machineText("mục", "items")}</span>
+            </span>
+          </button>`;
+        }
+        const progress = machineProgress(groupItems(key));
         const groupChart = buildDonut([
           { value: progress.percent, color: progress.late ? "red" : "blue" },
           { value: 100 - progress.percent, color: "border" },
@@ -637,7 +689,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
           <span class="overview-group-label">
             <strong class="machine-name">${machineGroupLabel(key)}</strong>
             <span class="machine-meta">${progress.done}/${progress.total}
-              ${key === "spec" ? machineText("có link", "linked") : machineText("hoàn thành", "complete")}
+              ${machineText("hoàn thành", "complete")}
             </span>
             ${progress.late ? `<span class="machine-late">${progress.late} ${machineText("mục quá hạn", "overdue")}</span>` : ""}
           </span>
@@ -695,7 +747,7 @@ function renderMachineWorkspace(dept) {
       <div id="machine-search-results">
       <div class="machine-grid">${list.map((item) => {
         const searchName = normalizeMachineSearch(item.name || "");
-        const progress = machineProgress(deptTasks(dept.id).filter((task) => task.machineId === item.id));
+        const progress = machineDeliveryProgress(item, deptTasks(dept.id).filter((task) => task.machineId === item.id));
         return `<button class="machine-card machine-list-card" data-machine="${escapeAttr(item.id)}"
           data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}
           onclick="selectWorkspaceMachine(this.dataset.machine)">
@@ -720,17 +772,19 @@ function renderMachineWorkspace(dept) {
     : renderMachineGroup(machine, selectedMachineGroup, groupItems(selectedMachineGroup));
   const canAddTask = MACHINE_TASK_GROUPS.includes(selectedMachineGroup) && hasPermission("task:create", dept.id);
   return `
-    <div class="toolbar">
-      <button onclick="selectWorkspaceMachine(null)">${ic("back")} ${t("tab_machines_tech")}</button>
-      ${showOverview && canEdit ? `<button onclick="editingMachine=!editingMachine;render()">${machineText("Sửa thông tin máy", "Edit machine")}</button>` : ""}
-    </div>
     <div class="machine-detail-layout">
+    <div class="machine-detail-header">
+    <div class="machine-detail-heading">
+      <button type="button" class="machine-back-btn" aria-label="${t("tab_machines_tech")}" title="${t("tab_machines_tech")}" onclick="selectWorkspaceMachine(null)">${ic("back")}</button>
+      <h2 class="machine-detail-name">${escapeHtml(machine.name)}</h2>
+    </div>
     <nav class="view-tabs machine-group-tabs" aria-label="${machineText("Nhóm công việc", "Work categories")}">
       ${Object.keys(MACHINE_DETAIL_TABS).map((key) => `
         <button type="button" class="view-tab ${selectedMachineGroup === key ? "active" : ""}" aria-pressed="${selectedMachineGroup === key}" data-group="${key}" onclick="setMachineDetailTab(this.dataset.group)">
           ${machineGroupLabel(key)}
         </button>`).join("")}
     </nav>
+    </div>
     <div class="machine-detail-content">
       <div class="machine-tab-scroll" id="machine-tab-scroll" tabindex="0" role="region"
         data-machine="${escapeAttr(machine.id)}" data-group="${selectedMachineGroup}"

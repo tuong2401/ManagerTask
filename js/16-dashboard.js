@@ -38,10 +38,32 @@ function renderTasksDueToday(tasks) {
   </section>`;
 }
 
+function renderLeaveToday(deptId) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const onLeaveIds = new Set(deptLeaves(deptId)
+    .filter((request) => request.status === "approved" && request.fromDate && request.toDate &&
+      request.fromDate <= today && today <= request.toDate)
+    .map((request) => request.employeeId));
+  const employeesOnLeave = deptEmployees(deptId).filter((employee) => onLeaveIds.has(employee.id));
+
+  return `<section class="dash-card dashboard-leave-today">
+    <h2 class="dash-card-head">
+      ${ic("calendar")} ${machineText("Lịch nghỉ hôm nay", "Today's leave")} · ${fmtDate(today)} · ${employeesOnLeave.length}
+    </h2>
+    ${employeesOnLeave.length ? `<ul class="dashboard-leave-list">
+      ${employeesOnLeave.map((employee) => `<li>
+        <strong>${escapeHtml(employee.name)}</strong>
+        <span class="badge mono">${machineText("Nghỉ phép", "On leave")}</span>
+      </li>`).join("")}
+    </ul>` : `<div class="empty-dash">${machineText("Không có nhân viên nghỉ hôm nay.", "No employees are on leave today.")}</div>`}
+  </section>`;
+}
+
 function renderDashboardMachineCounts(machines, tasks) {
   const rows = machines.map((machine) => {
-    const progress = machineProgress(tasks.filter((task) => task.machineId === machine.id));
-    return { machine, progress, status: machineScheduleStatus(machine, progress) };
+    const progress = machineDeliveryProgress(machine, tasks.filter((task) => task.machineId === machine.id));
+    return { machine, progress, status: progress.status };
   });
   const segments = Object.entries(MACHINE_SCHEDULE_STATUSES).map(([key, definition]) => ({
     label: machineText(...definition.label),
@@ -62,10 +84,7 @@ function renderDashboardMachineCounts(machines, tasks) {
           title="${machineText(...MACHINE_SCHEDULE_STATUSES[status].label)}"
           onclick="deptTab='machines';selectWorkspaceMachine(this.dataset.machine)">
           <strong>${escapeHtml(machine.name)}</strong>
-          ${buildDonut([
-            { value: progress.percent, color: MACHINE_SCHEDULE_STATUSES[status].color },
-            { value: 100 - progress.percent, color: "border" },
-          ], { size: 84, thickness: 9, centerLabel: progress.percent + "%", total: 100 })}
+          ${renderMachineDeliveryDonut(progress, 84, 9)}
           ${renderMachineScheduleBadge(status)}
         </button>`).join("") || `<div class="empty-dash">${machineText("Chưa có máy.", "No machines yet.")}</div>`}
     </div>
@@ -97,6 +116,7 @@ function renderDashboardBlock(dept) {
       </section>
     </section>
     ${renderTasksDueToday(departmentTasks)}
+    ${renderLeaveToday(dept.id)}
     </div>
     <section class="dash-card">
       <h2 class="dash-card-head">${ic("wrench")} ${machineText("Tiến độ các máy", "Machine progress")}</h2>
