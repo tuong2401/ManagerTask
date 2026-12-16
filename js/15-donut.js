@@ -36,7 +36,8 @@ function buildDonut(segments, opts) {
       if (seg.value <= 0) return;
       const frac = seg.value / total;
       const dash = frac * circumference;
-      circles += `<circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="var(--${seg.color})" stroke-width="${thickness}" stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`;
+      const label = seg.label ? `<title>${escapeHtml(seg.label)}: ${seg.value}</title>` : "";
+      circles += `<circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="var(--${seg.color})" stroke-width="${thickness}" stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${size / 2} ${size / 2})">${label}</circle>`;
       offset += dash;
     });
   }

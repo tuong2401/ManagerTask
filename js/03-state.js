@@ -11,6 +11,8 @@ let view = "login";          // "login" | "overview" | "department"
 let activeDeptId = null;
 let deptTab = "dashboard";   // "dashboard" | "employees" | "tasks" | "machines"
 let filterId = null;         // lọc theo nhân viên trong bảng task
+let taskMachineFilter = "";
+let taskSummaryFilter = "total";
 let showTaskForm = false;
 let showEmpForm = false;
 let showDeptForm = false;
@@ -26,6 +28,7 @@ let calMonth = new Date(2026, 7, 1); // tháng hiện hành của app (08/2026)
 function getColLabels() {
   return [
     t("col_task"),
+    t("col_machine"),
     t("col_pic"),
     t("col_priority"),
     t("col_status"),
@@ -38,9 +41,11 @@ function getColLabels() {
   ];
 }
 
-const deadlineColIndex = 6;
+const deadlineColIndex = 7;
 const deadlineMinWidth = 154;
-let colWidths = [220, 150, 100, 150, 105, 105, deadlineMinWidth, 190, 110, 90];
+const priorityColIndex = 3;
+const priorityMinWidth = 132;
+let colWidths = [220, 150, 150, priorityMinWidth, 150, 105, 105, deadlineMinWidth, 190, 110, 90];
 let rowHeights = {};
 
 function startColResize(e, idx) {
@@ -48,7 +53,8 @@ function startColResize(e, idx) {
   const table = document.querySelector("table.tasks");
   const startX = e.clientX;
   const startWidth = colWidths[idx];
-  const minWidth = idx === deadlineColIndex ? deadlineMinWidth : 50;
+  const minWidth = idx === deadlineColIndex ? deadlineMinWidth
+    : idx === priorityColIndex ? priorityMinWidth : 50;
   const col = table.querySelectorAll("colgroup col")[idx];
   document.body.style.userSelect = "none";
   function onMove(ev) {

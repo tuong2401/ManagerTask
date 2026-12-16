@@ -4,6 +4,12 @@
    ===================================================================== */
 
 /* ===================== TASK ACTIONS ===================== */
+function appendTask(details) {
+  const task = { id: uid("t"), priority: "medium", status: "todo", progress: 0, ...details };
+  tasks.push(task);
+  return task;
+}
+
 async function addTask() {
   if (!hasPermission('task:create')) {
     alert(t("err_perm_add_task"));
@@ -13,15 +19,17 @@ async function addTask() {
   const assignee = document.getElementById("f-assignee").value;
   const priority = document.getElementById("f-priority").value;
   const machineId = document.getElementById("f-machine").value;
-  const machineGroup = machineTaskDraft?.machineId === machineId ? machineTaskDraft.group : "";
+  const category = machineId
+    ? machineTaskClassification(document.getElementById("f-machine-task-type")?.value || "other")
+    : { machineGroup: "", mechanicalSection: "" };
   const startDate = document.getElementById("f-start").value;
   const endDate = document.getElementById("f-end").value;
   const deadline = document.getElementById("f-deadline").value;
   const notes = document.getElementById("f-notes").value.trim();
   const errEl = document.getElementById("f-error");
-  if (!title || !assignee) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
-  tasks.push({ id: uid("t"), title, assigneeId: assignee, departmentId: activeDeptId, machineId: machineId || "", machineGroup, priority, status: "todo", progress: 0, startDate, endDate, deadline, notes });
-  machineTaskDraft = null;
+  if (!category || (machineId && machineById(machineId)?.departmentId !== activeDeptId)) return;
+  if (!title || (!assignee && !category.mechanicalSection)) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
+  appendTask({ title, assigneeId: assignee, departmentId: activeDeptId, machineId, ...category, priority, startDate, endDate, deadline, notes });
   showTaskForm = false;
   render();
   await saveData();
@@ -105,7 +113,8 @@ async function updateField(id, field, value) {
       return;
     }
   }
-  t[field] = value;
+  if (field === "assigneeId" && value && employeeById(value)?.departmentId !== t.departmentId) return;
+  t[field] = field === "assembly" ? value.trim() : value;
   render();
   await saveData();
 }
@@ -129,6 +138,11 @@ async function updateTaskProgress(id, value) {
   task.progress = progress;
   render();
   await saveData();
+}
+
+function openTaskFromRow(event, id) {
+  if (event.defaultPrevented || event.target.closest("input, select, textarea, button, a, .actions-cell")) return;
+  openTaskModal(id);
 }
 
 function openTaskModal(id) { taskModalId = id; render(); }
@@ -157,7 +171,12 @@ async function saveTaskModal(id) {
       t.title = document.getElementById("m-title").value.trim() || t.title;
       t.assigneeId = document.getElementById("m-assignee").value;
       const machineId = document.getElementById("m-machine").value;
-      if (machineId !== t.machineId) t.machineGroup = "";
+      const assemblyEl = document.getElementById("m-assembly");
+      if (assemblyEl) t.assembly = assemblyEl.value.trim();
+      if (machineId !== t.machineId) {
+        t.machineGroup = "";
+        t.mechanicalSection = "";
+      }
       t.machineId = machineId;
       t.startDate = document.getElementById("m-start").value;
       t.endDate = document.getElementById("m-end").value;

@@ -40,7 +40,10 @@ function renderTaskModal() {
         </div>
         <div class="modal-grid">
           <div class="modal-field"><label class="field-label">${t("form_pic")}</label>
-            <select id="m-assignee" ${!isManager ? "disabled" : ""}>${emps.map((e) => `<option value="${e.id}" ${e.id === currentTask.assigneeId ? "selected" : ""}>${escapeHtml(e.name)}</option>`).join("")}</select>
+            <select id="m-assignee" ${!isManager ? "disabled" : ""}>
+              ${currentTask.machineGroup === "mechanical" || !currentTask.assigneeId ? `<option value="">${t("unassigned")}</option>` : ""}
+              ${emps.map((e) => `<option value="${e.id}" ${e.id === currentTask.assigneeId ? "selected" : ""}>${escapeHtml(e.name)}</option>`).join("")}
+            </select>
           </div>
           <div class="modal-field"><label class="field-label">${isOfficeDept(dept) ? t("form_project_attach") : t("form_machine_attach")}</label>
             <select id="m-machine" ${!isManager ? "disabled" : ""}><option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machs.map((m) => `<option value="${m.id}" ${m.id === currentTask.machineId ? "selected" : ""}>${escapeHtml(m.name)}</option>`).join("")}</select>
@@ -62,6 +65,7 @@ function renderTaskModal() {
           <div class="modal-field"><label class="field-label">${t("form_start_date")}</label><input id="m-start" type="date" ${!isManager ? "disabled" : ""} value="${currentTask.startDate || ""}" /></div>
           <div class="modal-field"><label class="field-label">${t("form_end_date")}</label><input id="m-end" type="date" ${!isManager ? "disabled" : ""} value="${currentTask.endDate || ""}" /></div>
           <div class="modal-field"><label class="field-label">${t("form_deadline")}</label><input id="m-deadline" type="date" ${!isManager ? "disabled" : ""} value="${currentTask.deadline || ""}" /></div>
+          ${currentTask.machineGroup === "mechanical" ? `<div class="modal-field"><label class="field-label" for="m-assembly">${machineText("Cụm", "Assembly")}</label><input id="m-assembly" value="${escapeAttr(currentTask.assembly || "")}" ${!isManager ? "disabled" : ""}></div>` : ""}
           <div class="modal-field"><label class="field-label">Bộ phận</label><input value="${escapeAttr(dept ? dept.name : "")}" disabled /></div>
         </div>
         <div class="modal-grid full modal-field">

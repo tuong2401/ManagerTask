@@ -27,6 +27,10 @@ const TRANSLATIONS = {
     
     // --- Bảng Công việc ---
     "col_task": "Công việc",
+    "col_machine": "Máy",
+    "filter_by_machine": "Lọc theo máy",
+    "filter_all_machines": "Tất cả máy",
+    "filter_no_machine": "Chưa gắn máy",
     "col_pic": "Người phụ trách (PIC)",
     "col_priority": "Ưu tiên",
     "col_status": "Trạng thái",
@@ -53,6 +57,7 @@ const TRANSLATIONS = {
     "stat_in_progress": "Đang thực hiện",
     "stat_completed": "Hoàn thành",
     "stat_overdue": "Quá hạn",
+    "filter_due_today": "Đến hạn hôm nay",
     "tab_dashboard": "Dashboard",
     "tab_employees": "Nhân viên",
     "tab_tasks": "Danh sách công việc",
@@ -87,7 +92,6 @@ const TRANSLATIONS = {
     "modal_assigned_emp": "Nhân viên phụ trách",
     "modal_machine": "Thiết bị / Máy",
     "modal_project": "Hạng mục / Dự án",
-    "filter_hint_click_task": "Nhấn tên công việc để xem chi tiết",
     "filter_filtering": "Đang lọc: {name}",
     // --- Tab Nhân viên & Đơn nghỉ ---
     "card_emp_manage": "Quản lý nhân viên",
@@ -245,6 +249,10 @@ const TRANSLATIONS = {
     
     // --- Bảng Công việc ---
     "col_task": "Task",
+    "col_machine": "Machine",
+    "filter_by_machine": "Filter by machine",
+    "filter_all_machines": "All machines",
+    "filter_no_machine": "No machine assigned",
     "col_pic": "Person in Charge (PIC)",
     "col_priority": "Priority",
     "col_status": "Status",
@@ -270,6 +278,7 @@ const TRANSLATIONS = {
     "stat_in_progress": "In Progress",
     "stat_completed": "Completed",
     "stat_overdue": "Overdue",
+    "filter_due_today": "Due today",
     "tab_dashboard": "Dashboard",
     "tab_employees": "Employees",
     "tab_tasks": "List Task",
@@ -305,7 +314,6 @@ const TRANSLATIONS = {
     "modal_assigned_emp": "Assigned Employee",
     "modal_machine": "Equipment / Machine",
     "modal_project": "Project / Category",
-    "filter_hint_click_task": "Click task name to view details",
     "filter_filtering": "Filtering: {name}",
     
     // --- Tab Nhân viên & Đơn nghỉ ---
