@@ -194,6 +194,41 @@ function Write-LeaveWorkbook($Request, [string]$WorkbookPath, [string]$ImagePath
     }
 }
 
+function Show-LeavePrintDialog([string]$Id, [string]$WorkbookPath) {
+    if (-not (Test-Path -LiteralPath $WorkbookPath -PathType Leaf)) { throw 'Không truy cập được file đơn nghỉ phép trên ổ Z:.' }
+    $excel = New-Object -ComObject Excel.Application
+    $book = $null
+    try {
+        $excel.AutomationSecurity = 3
+        $excel.DisplayAlerts = $false
+        $book = $excel.Workbooks.Open($WorkbookPath, 0, $true)
+        $sheet = $null
+        $legacySheet = $null
+        foreach ($item in $book.Worksheets) {
+            if ($item.Name -eq ('NP-' + $Id)) { $legacySheet = $item }
+            foreach ($property in $item.CustomProperties) {
+                if ($property.Name -eq 'ManagerTaskLeaveId' -and $property.Value -eq $Id) {
+                    $sheet = $item
+                    break
+                }
+            }
+            if ($sheet) { break }
+        }
+        if (-not $sheet) { $sheet = $legacySheet }
+        if (-not $sheet) { throw 'Chưa tìm thấy sheet của đơn này trong Excel. Hãy lưu đơn vào Excel rồi thử in lại.' }
+        $sheet.Select($true)
+        $excel.Visible = $true
+        $printDialog = $excel.Dialogs.Item(8) # xlDialogPrint
+        [void]$printDialog.Show()
+    } finally {
+        try {
+            if ($book) { $book.Close($false) }
+        } finally {
+            $excel.Quit()
+        }
+    }
+}
+
 if ($Register -and -not $RequestUri) {
     $commandKey = "$leaveProtocolKey\shell\open\command"
     $powershellPath = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
@@ -211,19 +246,24 @@ if ($Register -and -not $RequestUri) {
 }
 
 if ($RequestUri) {
-    if ($RequestUri -cnotmatch '^managertask-leave://save/(?<payload>[A-Za-z0-9_-]{12,7000})$') { exit 1 }
     Add-Type -AssemblyName System.Windows.Forms
     try {
+        if ($RequestUri -cmatch '^managertask-leave://print/(?<id>l[a-z0-9]{1,20})$') {
+            Show-LeavePrintDialog $Matches.id $leaveWorkbookPath
+            exit
+        }
+        if ($RequestUri -cnotmatch '^managertask-leave://save/(?<payload>[A-Za-z0-9_-]{12,7000})$') { exit 1 }
         $encoded = $Matches.payload.Replace('-', '+').Replace('_', '/')
         $encoded = $encoded.PadRight(([int][math]::Ceiling($encoded.Length / 4.0) * 4), '=')
         $payload = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) | ConvertFrom-Json
         $signedImage = [Microsoft.Win32.Registry]::GetValue(
             'HKEY_CURRENT_USER\Software\Classes\managertask-leave', 'SignaturePath', ''
         )
-        $action = if ($payload.status -eq 'approved' -and $signedImage) { 'Lưu đơn và chèn chữ ký đã cấu hình?' } else { 'Lưu đơn vào file Excel trên ổ Z:?' }
-        $message = $action + [Environment]::NewLine + $payload.employeeName
-        $choice = [System.Windows.Forms.MessageBox]::Show($message, 'ManagerTask', 'YesNo', 'Question', 'Button2')
-        if ($choice -ne 'Yes') { exit }
+        if ($payload.status -eq 'approved' -and $signedImage) {
+            $message = 'Lưu đơn và chèn chữ ký đã cấu hình?' + [Environment]::NewLine + $payload.employeeName
+            $choice = [System.Windows.Forms.MessageBox]::Show($message, 'ManagerTask', 'YesNo', 'Question', 'Button2')
+            if ($choice -ne 'Yes') { exit }
+        }
         $result = Write-LeaveWorkbook $payload $leaveWorkbookPath $signedImage
         $message = 'Đã lưu đơn vào sheet ' + $result.SheetName + '.'
         if ($payload.status -eq 'approved' -and -not $result.Signed) {

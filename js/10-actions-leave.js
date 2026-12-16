@@ -49,6 +49,12 @@ function sendLeaveToExcel(id) {
   window.location.assign("managertask-leave://save/" + encoded);
 }
 
+function printLeave(id) {
+  const leave = leaveRequests.find((item) => item.id === id);
+  if (!canEditLeave(leave)) return;
+  window.location.assign("managertask-leave://print/" + encodeURIComponent(leave.id));
+}
+
 async function addLeave() {
   if (savingLeaveForm || !hasPermission("leave:create")) return;
   const previous = editingLeaveId ? leaveRequests.find((leave) => leave.id === editingLeaveId) : null;
