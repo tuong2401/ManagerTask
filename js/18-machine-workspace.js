@@ -589,6 +589,35 @@ function renderMachineGroup(machine, group, items) {
   </div>`;
 }
 
+let deletingWorkspaceMachine = false;
+
+async function deleteWorkspaceMachine(id) {
+  const machine = machineById(id);
+  if (deletingWorkspaceMachine || !machine || machine.departmentId !== activeDeptId ||
+      !hasPermission("machine:toggle", machine.departmentId)) return;
+  if (!confirm(machineText(
+    `Xóa máy “${machine.name}” cùng toàn bộ thông tin và công việc của máy? Thao tác này không thể hoàn tác.`,
+    `Delete “${machine.name}” and all its information and tasks? This cannot be undone.`,
+  ))) return;
+
+  deletingWorkspaceMachine = true;
+  const removedIndex = machines.indexOf(machine);
+  const removedTasks = tasks.flatMap((task, index) => task.machineId === id ? [{ task, index }] : []);
+  machines.splice(removedIndex, 1);
+  tasks = tasks.filter((task) => task.machineId !== id);
+  const saved = await saveData();
+  deletingWorkspaceMachine = false;
+  if (IS_CONFIGURED && !saved) {
+    if (!machineById(id)) machines.splice(removedIndex, 0, machine);
+    const existingTaskIds = new Set(tasks.map((task) => task.id));
+    for (const { task, index } of removedTasks) {
+      if (!existingTaskIds.has(task.id)) tasks.splice(index, 0, task);
+    }
+    alert(machineText("Chưa lưu được thao tác xóa máy. Vui lòng thử lại.", "Could not save the machine deletion. Try again."));
+  }
+  render();
+}
+
 function normalizeMachineSearch(value) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").trim();
 }
@@ -748,12 +777,15 @@ function renderMachineWorkspace(dept) {
       <div class="machine-grid">${list.map((item) => {
         const searchName = normalizeMachineSearch(item.name || "");
         const progress = machineDeliveryProgress(item, deptTasks(dept.id).filter((task) => task.machineId === item.id));
-        return `<button class="machine-card machine-list-card" data-machine="${escapeAttr(item.id)}"
-          data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}
-          onclick="selectWorkspaceMachine(this.dataset.machine)">
-          ${renderMachineIdentity(item, progress)}
-          ${renderMachineProgress(progress)}
-        </button>`;
+        return `<div class="machine-card machine-entry" data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}>
+          <button type="button" class="machine-list-card machine-entry-open" data-machine="${escapeAttr(item.id)}"
+            onclick="selectWorkspaceMachine(this.dataset.machine)">
+            ${renderMachineIdentity(item, progress)}
+            ${renderMachineProgress(progress)}
+          </button>
+          ${hasPermission("machine:toggle", dept.id) ? `<button type="button" class="machine-late machine-entry-delete" data-machine="${escapeAttr(item.id)}"
+            onclick="deleteWorkspaceMachine(this.dataset.machine)">${machineText("Xóa", "Delete")}</button>` : ""}
+        </div>`;
       }).join("")}</div>
       <div class="empty-table machine-search-empty" role="status" ${!list.length || !query || list.some((item) => normalizeMachineSearch(item.name || "").includes(query)) ? "hidden" : ""}>
         ${machineText("Không tìm thấy máy phù hợp.", "No matching machines.")}
