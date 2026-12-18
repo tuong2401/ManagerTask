@@ -157,29 +157,35 @@ async function setLeaveStatus(id, status) {
   if (await saveData() && l.formDetails) sendLeaveToExcel(l.id);
 }
 
+function canDeleteLeave(leave) {
+  if (!currentUser || !leave || leave.departmentId !== activeDeptId) return false;
+  const pending = ["pending", "pending_director"].includes(leave.status);
+  return hasPermission("leave:approve", leave.departmentId) ||
+    (pending && leave.employeeId === currentUser.id);
+}
+
 async function deleteLeave(id) {
-  const l = leaveRequests.find((x) => x.id === id);
-  if (!l) return;
+  const index = leaveRequests.findIndex((item) => item.id === id);
+  const leave = leaveRequests[index];
+  if (!canDeleteLeave(leave) || savingLeaveForm) return;
+  const name = employeeById(leave.employeeId)?.name || leave.formDetails?.employeeName || t("deleted_user");
+  const period = fmtDate(leave.fromDate) + " – " + fmtDate(leave.toDate);
+  if (!confirm(machineText(
+    `Xóa đơn nghỉ phép của ${name} (${period}) khỏi ManagerTask? Sheet Excel vẫn được lưu.`,
+    `Delete the leave request for ${name} (${period}) from ManagerTask? The Excel sheet will be kept.`,
+  ))) return;
 
-  // 1. Chặn tuyệt đối xóa các đơn đã duyệt hoặc từ chối để giữ toàn vẹn lịch sử
-  if (l.status === "approved" || l.status === "rejected") {
-    alert(t("err_leave_finalized"));
-    return;
+  leaveRequests.splice(index, 1);
+  if (editingLeaveId === id) {
+    editingLeaveId = null;
+    showLeaveForm = false;
   }
-
-  // 2. Với đơn đang chờ (pending / pending_director):
-  // Phải là người tạo đơn HOẶC người có quyền duyệt (Quản lý/Giám đốc)
-  const isOwner = l.employeeId === currentUser.id;
-  const canApprove = hasPermission('leave:approve', l.departmentId);
-  if (!isOwner && !canApprove) {
-    alert(t("err_perm_del_leave"));
-    return;
-  }
-
-  if (!confirm("Bạn có chắc chắn muốn xoá đơn xin nghỉ phép này?")) return;
-
-  leaveRequests = leaveRequests.filter((x) => x.id !== id);
   render();
-  await saveData();
+  const saved = await saveData();
+  if (IS_CONFIGURED && !saved) {
+    if (!leaveRequests.some((item) => item.id === id)) leaveRequests.splice(index, 0, leave);
+    render();
+    alert(machineText("Chưa xóa được đơn. Vui lòng thử lại.", "Could not delete the request. Try again."));
+  }
 }
 

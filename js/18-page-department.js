@@ -31,6 +31,7 @@ function renderDepartment() {
     body = renderDashboardBlock(dept);
   else if (deptTab === "employees") body = renderDeptEmployeesTab(dept);
   else if (deptTab === "tasks") body = renderDeptTasksTab(dept);
+  else if (deptTab === "history") body = renderChangeHistory(dept);
   else body = renderDeptMachinesTab(dept);
 
   return `
@@ -54,6 +55,7 @@ function renderDepartment() {
         <button class="view-tab ${deptTab === "employees" ? "active" : ""}" onclick="setDeptTab('employees')">${ic("users")} ${t("tab_employees")}</button>
         <button class="view-tab ${deptTab === "tasks" ? "active" : ""}" onclick="setDeptTab('tasks')">${ic("clipboard")} ${t("tab_tasks")}</button>
         <button class="view-tab ${deptTab === "machines" ? "active" : ""}" onclick="setDeptTab('machines')">${isOfficeDept(dept) ? ic("folder") : ic("wrench")} ${isOfficeDept(dept) ? t("tab_machines_office") : t("tab_machines_tech")}</button>
+        <button class="view-tab ${deptTab === "history" ? "active" : ""}" onclick="setDeptTab('history')">${ic("clipboard")} ${machineText("Lịch sử thay đổi", "Change history")}</button>
       </div>
     </div>
     ${body}
@@ -62,7 +64,174 @@ function renderDepartment() {
   `;
 }
 
+function historyFieldLabel(field) {
+  const labels = {
+    name: ["Tên", "Name"], title: ["Tiêu đề", "Title"], progress: ["Tiến độ", "Progress"],
+    status: ["Trạng thái", "Status"], priority: ["Ưu tiên", "Priority"], notes: ["Ghi chú", "Notes"],
+    startDate: ["Ngày bắt đầu", "Start date"], endDate: ["Ngày kết thúc", "End date"],
+    deadline: ["Deadline", "Deadline"], assigneeId: ["PIC", "PIC"], machineId: ["Máy", "Machine"],
+    machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"],
+    deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
+    customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
+    orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã đơn hàng", "Order number"],
+    role: ["Chức vụ", "Role"], password: ["Mật khẩu", "Password"], code: ["MSNV", "Employee ID"],
+    fromDate: ["Nghỉ từ", "From"], toDate: ["Nghỉ đến", "To"], reason: ["Lý do", "Reason"],
+    formDetails: ["Đơn nghỉ", "Leave"], dayCount: ["Số ngày", "Days"], team: ["Tổ", "Team"],
+    fromTime: ["Từ giờ", "Start time"], toTime: ["Đến giờ", "End time"],
+    folder: ["Thư mục", "Folder"], description: ["Mô tả", "Description"],
+  };
+  return field.split(" · ").map((key) => Object.hasOwn(labels, key) ? machineText(...labels[key]) : key).join(" · ");
+}
+
+function historyValue(change, detail, side) {
+  if (detail.hidden) return machineText("Đã ẩn", "Hidden");
+  const value = detail[side];
+  if (value == null || value === "") return "—";
+  if (typeof value === "boolean") return value ? machineText("Có", "Yes") : machineText("Không", "No");
+  switch (detail.field) {
+    case "progress": return value + "%";
+    case "priority": return priorityInfo(value).label;
+    case "status": return change.type === "leaveRequests" ? t("leave_status_" + value) : statusInfo(value).label;
+    case "assigneeId": return employeeById(value)?.name || value;
+    case "machineId": return machineById(value)?.name || value;
+    case "machineGroup": return machineGroupLabel(value);
+  }
+  return /(?:Date|deadline)$/.test(detail.field) && /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDate(value) : String(value);
+}
+
+function historyTargets(dept) {
+  const records = {
+    departments: [dept],
+    tasks: deptTasks(dept.id),
+    machines: deptMachines(dept.id),
+    employees: deptEmployees(dept.id),
+    leaveRequests: deptLeaves(dept.id).filter((leave) =>
+      leave.employeeId === currentUser.id || hasPermission("leave:approve")),
+  };
+  const ids = new Set();
+  const labels = new Map();
+  for (const [type, items] of Object.entries(records)) {
+    for (const item of items) {
+      ids.add(type + ":" + item.id);
+      const label = item.name || item.title;
+      if (!label) continue;
+      const key = type + ":" + label;
+      labels.set(key, labels.has(key) ? null : item.id);
+    }
+  }
+  return (change) => {
+    if (change.action === "delete") return null;
+    // Legacy entries have only a label. Avoid guessing between duplicate names.
+    if (!change.itemId) return labels.get(change.type + ":" + change.label);
+    return ids.has(change.type + ":" + change.itemId) ? change.itemId : null;
+  };
+}
+
+function openHistoryTarget(row) {
+  const { type, id, field } = row.dataset;
+  if (type === "tasks") {
+    const task = taskById(id);
+    if (task?.departmentId !== activeDeptId) return;
+    let target;
+    if (task.machineId && machineById(task.machineId)?.departmentId === activeDeptId) {
+      deptTab = "machines";
+      selectWorkspaceMachine(task.machineId);
+      const group = MACHINE_TASK_GROUPS.includes(task.machineGroup) ? task.machineGroup : "other";
+      if (group === "mechanical") {
+        selectedMechanicalSection = Object.hasOwn(MECHANICAL_DRAWING_SECTIONS, task.mechanicalSection)
+          ? task.mechanicalSection : "legacy";
+      }
+      setMachineDetailTab(group);
+      target = document.getElementById("machine-task-" + id);
+    } else {
+      openTaskSummary("total");
+      target = document.querySelector('.task-list-row[data-task-id="' + CSS.escape(id) + '"]');
+    }
+    if (target) {
+      target.tabIndex = -1;
+      target.classList.add("history-destination");
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
+    }
+    return;
+  }
+  if (type === "machines") {
+    if (machineById(id)?.departmentId !== activeDeptId) return;
+    deptTab = "machines";
+    selectWorkspaceMachine(id);
+    if (field.startsWith("Spec · ") || field.startsWith("spec")) setMachineDetailTab("spec");
+    else if (field.startsWith("folderLinks · mechanical")) setMachineDetailTab("mechanical");
+    else if (field.startsWith("folderLinks · electrical")) setMachineDetailTab("electrical");
+    return;
+  }
+  if (type === "departments") return setDeptTab("dashboard");
+  setDeptTab("employees");
+  const target = document.getElementById(type + "-" + id);
+  if (target) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+  }
+}
+
+function renderChangeHistory(dept) {
+  const findTarget = historyTargets(dept);
+  const types = {
+    departments: ["Bộ phận", "Department"],
+    employees: ["Nhân viên", "Employee"],
+    tasks: ["Công việc", "Task"],
+    leaveRequests: ["Đơn nghỉ phép", "Leave request"],
+    machines: ["Máy", "Machine"],
+  };
+  const actions = {
+    add: ["Thêm", "Added"],
+    update: ["Cập nhật", "Updated"],
+    delete: ["Xóa", "Deleted"],
+  };
+  const dateTime = new Intl.DateTimeFormat(machineText("vi-VN", "en-GB"), {
+    dateStyle: "short", timeStyle: "medium",
+  });
+  const rows = changeHistory.slice()
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .flatMap((entry) => entry.changes.filter((change) => change.departmentId === dept.id)
+      .flatMap((change) => {
+        const details = change.details || [{
+          field: "", before: change.action === "delete" ? change.label : "",
+          after: change.action === "add" ? change.label : "",
+        }];
+        const id = findTarget(change);
+        const label = machineText(...types[change.type]) + (change.label ? " · " + escapeHtml(change.label) : "");
+        return details.map((detail) => `<tr ${id ? `data-type="${escapeAttr(change.type)}" data-id="${escapeAttr(id)}"
+          data-field="${escapeAttr(detail.field)}" onclick="openHistoryTarget(this)"` : 'class="history-unlinked"'}>
+        <td>${dateTime.format(entry.createdAt)}</td>
+        <td>${machineText(...actions[change.action])}</td>
+        <td>${id ? `<button type="button" class="task-title-btn">${label}</button>` : label}</td>
+        <td>${escapeHtml(historyFieldLabel(detail.field) || "—")}</td>
+        <td class="history-value">${escapeHtml(historyValue(change, detail, "before"))}</td>
+        <td class="history-value">${escapeHtml(historyValue(change, detail, "after"))}</td>
+        <td>${escapeHtml(entry.actor || "—")}</td>
+      </tr>`);
+      }));
+  return `<section class="machine-card">
+    <div class="toolbar">
+      <h2>${machineText("Lịch sử thay đổi", "Change history")}</h2>
+      ${canClearChangeHistory() ? `<button type="button" class="machine-late" onclick="clearChangeHistory()" ${clearingChangeHistory ? "disabled" : ""}>${machineText("Xóa toàn bộ lịch sử", "Clear all history")}</button>` : ""}
+    </div>
+    ${rows.length ? `<div class="table-wrap"><table class="machine-task-rows">
+      <thead><tr>${[["Thời gian", "Time"], ["Thao tác", "Action"], ["Nội dung", "Item"], ["Trường", "Field"],
+        ["Trước", "Before"], ["Sau", "After"], ["Người thực hiện", "Changed by"]]
+        .map(([vi, en]) => `<th scope="col">${machineText(vi, en)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table></div>` : `<div class="empty-table">${machineText("Chưa có lịch sử thay đổi.", "No change history yet.")}</div>`}
+  </section>`;
+}
+
 /* ---- Tab: Nhân viên (nhân viên / đơn nghỉ / lịch đi làm) ---- */
+function employeeRoleClass(role) {
+  if (/trưởng phòng/i.test(role)) return "emp-manager";
+  if (/\bleader\b/i.test(role)) return "emp-leader";
+  return "";
+}
+
 function renderDeptEmployeesTab(dept) {
   const emps = deptEmployees(dept.id);
   const leaves = deptLeaves(dept.id)
@@ -73,8 +242,8 @@ function renderDeptEmployeesTab(dept) {
     ? emps
         .map(
           (e) => `
-    <div class="emp-row">
-      <span class="dot" style="background:var(--${e.color})"></span>
+    <div class="emp-row history-destination ${employeeRoleClass(e.role)}" id="employees-${escapeAttr(e.id)}" tabindex="-1">
+      <span class="dot" style="background:var(--role-dot, var(--${e.color}))"></span>
       <div class="emp-info">
         <div class="emp-name">${escapeHtml(e.name)} <span class="emp-code">· ${escapeHtml(e.code)}</span></div>
         <div class="emp-role">${escapeHtml(e.role)}</div>
@@ -125,7 +294,7 @@ function renderDeptEmployeesTab(dept) {
             && (l.status !== "pending_director" || isHighRole);
 
           return `
-      <div class="leave-item">
+      <div class="leave-item history-destination" id="leaveRequests-${escapeAttr(l.id)}" tabindex="-1">
         <div class="item-info">
           <div class="item-title">${emp ? escapeHtml(emp.name) : t("deleted_user")} <span class="item-sub">(${fmtDate(l.fromDate)} → ${fmtDate(l.toDate)})</span></div>
           ${l.reason ? `<div class="item-sub">${escapeHtml(l.reason)}</div>` : ""}
@@ -152,9 +321,8 @@ function renderDeptEmployeesTab(dept) {
                 `
           }
           ${
-            (l.status === "pending" || l.status === "pending_director") &&
-            (l.employeeId === currentUser.id || hasPermission("leave:approve", l.departmentId))
-              ? `<button class="icon-btn danger" title="${t("btn_delete") || "Xoá"}" onclick="deleteLeave('${l.id}')">${ic("trash")}</button>`
+            canDeleteLeave(l)
+              ? `<button type="button" class="machine-late" data-leave="${escapeAttr(l.id)}" onclick="deleteLeave(this.dataset.leave)">${ic("trash")} ${machineText("Xóa đơn", "Delete request")}</button>`
               : ""
           }
         </div>
@@ -315,8 +483,8 @@ function renderDeptTasksTab(dept) {
         ${emps
           .map(
             (emp) => `
-          <div class="emp-row ${filterId === emp.id ? "active" : ""}" onclick="toggleFilter('${emp.id}')">
-            <span class="dot" style="background:var(--${emp.color})"></span>
+          <div class="emp-row ${employeeRoleClass(emp.role)} ${filterId === emp.id ? "active" : ""}" onclick="toggleFilter('${emp.id}')">
+            <span class="dot" style="background:var(--role-dot, var(--${emp.color}))"></span>
             <div class="emp-info"><div class="emp-name">${escapeHtml(emp.name)}</div><div class="emp-role">${escapeHtml(emp.role)}</div></div>
             <span class="emp-count mono">${taskCountFor(emp.id)}</span>
           </div>
