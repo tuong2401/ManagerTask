@@ -1,6 +1,8 @@
 const MACHINE_GROUPS = {
   mechanical: ["Bản vẽ cơ khí", "Mechanical drawings"],
   electrical: ["Bản vẽ điện", "Electrical drawings"],
+  mechanicalLR: ["LR Cơ Khí", "Mechanical LR"],
+  electricalLR: ["LR Điện", "Electrical LR"],
   purchasing: ["Hàng mua (BOM)", "Purchasing (BOM)"],
   testing: ["Test máy", "Machine testing"],
   shipping: ["Hồ sơ xuất máy", "Machine delivery documents"],
@@ -186,12 +188,19 @@ async function saveWorkspaceMachine(event) {
       !hasPermission(machine ? "machine:toggle" : "machine:add", dept.id)) return;
   const fields = new FormData(event.currentTarget);
   const name = fields.get("name").trim();
+  const quantity = Number(fields.get("quantity"));
   if (!name) {
     event.currentTarget.querySelector(".form-error").textContent = machineText("Vui lòng nhập tên máy.", "Enter a machine name.");
     return;
   }
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    event.currentTarget.querySelector(".form-error").textContent = machineText("Số lượng máy phải là số nguyên dương.", "Machine quantity must be a positive whole number.");
+    return;
+  }
   const details = {
     name,
+    quantity,
+    hasConveyor: fields.get("hasConveyor") === "yes",
     po: fields.get("po").trim(),
     customer: fields.get("customer").trim(),
     orderReceivedDate: fields.get("orderReceivedDate"),
@@ -270,7 +279,7 @@ function machineDeliveryProgress(machine, items, now = new Date()) {
   };
 }
 
-function renderMachineIdentity(machine, progress) {
+function renderMachineIdentity(machine, progress, showDelivery = true) {
   return `
     <div class="machine-head">
       <strong class="machine-name">${escapeHtml(machine.name)}</strong>
@@ -281,8 +290,12 @@ function renderMachineIdentity(machine, progress) {
       ${machineText("Khách hàng", "Customer")}: ${escapeHtml(machine.customer || "—")}
     </div>
     <div class="machine-meta">
-      ${machineText("Ngày nhận đơn hàng", "Order received date")}: ${fmtDate(machine.orderReceivedDate)} ·
-      ${t("machine_delivery_date", { date: fmtDate(machine.deliveryDate) })}
+      ${machineText("Ngày nhận đơn hàng", "Order received date")}: ${fmtDate(machine.orderReceivedDate)}
+      ${showDelivery ? " · " + t("machine_delivery_date", { date: fmtDate(machine.deliveryDate) }) : ""}
+    </div>
+    <div class="machine-meta">
+      ${machineText("Số lượng máy", "Machine quantity")}: ${escapeHtml(String(machine.quantity ?? 1))} ·
+      ${machineText("Băng tải", "Conveyor")}: ${machine.hasConveyor === true ? machineText("Có", "Yes") : machine.hasConveyor === false ? machineText("Không", "No") : "—"}
     </div>`;
 }
 
@@ -304,6 +317,12 @@ function renderWorkspaceMachineForm(machine) {
       <div class="machine-fields">
         <label>${machineText("Tên máy", "Machine name")}<input name="name" required value="${escapeAttr(machine?.name || "")}"></label>
         <label>${machineText("Mã đơn hàng", "Order number")}<input name="po" value="${escapeAttr(machine?.po || "")}"></label>
+        <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
+        <label>${machineText("Băng tải", "Conveyor")}<select name="hasConveyor" required>
+          <option value="" disabled ${machine?.hasConveyor == null ? "selected" : ""}>${machineText("Chọn", "Select")}</option>
+          <option value="yes" ${machine?.hasConveyor === true ? "selected" : ""}>${machineText("Có", "Yes")}</option>
+          <option value="no" ${machine?.hasConveyor === false ? "selected" : ""}>${machineText("Không", "No")}</option>
+        </select></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
         <label>${machineText("Ngày giao hàng", "Delivery date")}<input name="deliveryDate" type="date" value="${escapeAttr(machine?.deliveryDate || "")}"></label>
@@ -440,29 +459,49 @@ function renderMachineSpec(machine) {
   </section>`;
 }
 
+function renderMachineTaskDates(items) {
+  const start = items.map((task) => task.startDate).filter(Boolean).sort()[0];
+  const deadline = items.map((task) => task.deadline).filter(Boolean).sort().at(-1);
+  return `<span class="machine-meta">
+    ${t("excel_col_start")}: ${fmtDate(start)} · ${t("col_deadline")}: ${fmtDate(deadline)}
+  </span>`;
+}
+
 function renderMachineTaskRows(items, group) {
   if (!items.length) return `<div class="empty-table">${t("no_tasks_table")}</div>`;
   const showProgress = MACHINE_PROGRESS_GROUPS.includes(group);
-  const columns = ["col_task", "col_pic", ...(showProgress ? ["col_progress"] : []), "col_status"];
+  const columns = ["col_task", "col_pic", "excel_col_start", "col_deadline", "col_status"];
+  if (showProgress) columns.push("col_progress");
+  const members = deptEmployees(activeDeptId);
   return `<div class="table-wrap"><table class="machine-task-rows">
     <thead><tr>${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
     <tbody>${items.map((task) => {
     const progress = taskProgress(task);
     const overdue = isOverdue(task);
+    const disabled = hasPermission("task:edit", task.departmentId) && canEditTask(task) ? "" : "disabled";
     return `<tr class="${overdue ? "machine-task-overdue" : ""}"
       id="machine-task-${escapeAttr(task.id)}" data-task="${escapeAttr(task.id)}"
       onclick="openTaskFromRow(event,this.dataset.task)">
       <td><button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
         onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button></td>
-      <td>${escapeHtml(employeeById(task.assigneeId)?.name || t("unassigned"))}</td>
-      ${showProgress ? `<td><span class="machine-progress">
-        <progress value="${progress}" max="100" aria-label="${t("col_progress")}"></progress>
-        <strong>${progress}%</strong>
-      </span></td>` : ""}
+      <td><select aria-label="${t("col_pic")}" ${disabled}
+        onchange="updateField(this.closest('tr').dataset.task,'assigneeId',this.value)">
+        <option value="">${t("unassigned")}</option>
+        ${members.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === task.assigneeId ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
+      </select></td>
+      ${["startDate", "deadline"].map((field) => `<td>
+        <input type="date" name="${field}" value="${escapeAttr(task[field] || "")}" ${disabled}
+          aria-label="${t(field === "startDate" ? "excel_col_start" : "col_deadline")}"
+          onclick="this.showPicker?.()" onchange="updateField(this.closest('tr').dataset.task,this.name,this.value)">
+      </td>`).join("")}
       <td>
         <span class="badge mono" style="color:var(--${statusInfo(task.status).color});border-color:currentColor">${machineTaskStatus(task, group)}</span>
         ${overdue ? `<span class="machine-meta machine-late">${t("overdue")}</span>` : ""}
       </td>
+      ${showProgress ? `<td class="machine-progress-cell"><span class="machine-progress">
+        <progress value="${progress}" max="100" aria-label="${t("col_progress")}"></progress>
+        <strong>${progress}%</strong>
+      </span></td>` : ""}
     </tr>`;
   }).join("")}</tbody></table></div>`;
 }
@@ -509,6 +548,7 @@ function renderMechanicalSections(machine, items, canCreate) {
           data-section="${key}" aria-expanded="${selected?.key === key}" aria-controls="mechanical-section-tasks"
           onclick="selectedMechanicalSection=selectedMechanicalSection===this.dataset.section?'':this.dataset.section;machineTaskDraft=null;render()">
           <strong class="machine-name">${machineText(...label)}</strong>
+          ${renderMachineTaskDates(tasks)}
           ${renderMachineProgress(machineProgress(tasks))}
         </button>`).join("")}
     </div>
@@ -675,7 +715,7 @@ function renderMachineProgressDashboard(progress, title, machine = null) {
 }
 
 function renderMachineOverview(machine, items, groupItems, canEdit) {
-  const cardGroups = ["mechanical", "electrical", "purchasing", "testing", "shipping", "spec", "meetings"];
+  const cardGroups = Object.keys(MACHINE_GROUPS).filter((key) => key !== "other");
   if (groupItems("other").length) cardGroups.push("other");
   const specs = getMachineSpecs(machine);
   const overdue = items.filter(isOverdue).sort((a, b) => taskDueDate(a).localeCompare(taskDueDate(b)));
@@ -698,17 +738,19 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     <div class="machine-overview">
     <div class="machine-overview-grid">
       ${cardGroups.map((key) => {
+        const groupedTasks = groupItems(key);
         if (!MACHINE_PROGRESS_GROUPS.includes(key)) {
-          const count = key === "spec" ? specs.length : groupItems(key).length;
+          const count = key === "spec" ? specs.length : groupedTasks.length;
           return `<button type="button" class="machine-card machine-list-card overview-group-card"
             data-group="${key}" onclick="setMachineDetailTab(this.dataset.group)">
             <span class="overview-group-label">
               <strong class="machine-name">${machineGroupLabel(key)}</strong>
               <span class="machine-meta">${count} ${key === "spec" ? machineText("tài liệu", "documents") : machineText("mục", "items")}</span>
+              ${key === "meetings" ? renderMachineTaskDates(groupedTasks) : ""}
             </span>
           </button>`;
         }
-        const progress = machineProgress(groupItems(key));
+        const progress = machineProgress(groupedTasks);
         const groupChart = buildDonut([
           { value: progress.percent, color: progress.late ? "red" : "blue" },
           { value: 100 - progress.percent, color: "border" },
@@ -720,6 +762,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
             <span class="machine-meta">${progress.done}/${progress.total}
               ${machineText("hoàn thành", "complete")}
             </span>
+            ${renderMachineTaskDates(groupedTasks)}
             ${progress.late ? `<span class="machine-late">${progress.late} ${machineText("mục quá hạn", "overdue")}</span>` : ""}
           </span>
           ${groupChart}
@@ -780,11 +823,14 @@ function renderMachineWorkspace(dept) {
         return `<div class="machine-card machine-entry" data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}>
           <button type="button" class="machine-list-card machine-entry-open" data-machine="${escapeAttr(item.id)}"
             onclick="selectWorkspaceMachine(this.dataset.machine)">
-            ${renderMachineIdentity(item, progress)}
+            ${renderMachineIdentity(item, progress, false)}
             ${renderMachineProgress(progress)}
           </button>
-          ${hasPermission("machine:toggle", dept.id) ? `<button type="button" class="machine-late machine-entry-delete" data-machine="${escapeAttr(item.id)}"
-            onclick="deleteWorkspaceMachine(this.dataset.machine)">${machineText("Xóa", "Delete")}</button>` : ""}
+          <div class="machine-entry-footer">
+            <strong class="machine-delivery-date">${t("machine_delivery_date", { date: fmtDate(item.deliveryDate) })}</strong>
+            ${hasPermission("machine:toggle", dept.id) ? `<button type="button" class="machine-late" data-machine="${escapeAttr(item.id)}"
+              onclick="deleteWorkspaceMachine(this.dataset.machine)">${machineText("Xóa", "Delete")}</button>` : ""}
+          </div>
         </div>`;
       }).join("")}</div>
       <div class="empty-table machine-search-empty" role="status" ${!list.length || !query || list.some((item) => normalizeMachineSearch(item.name || "").includes(query)) ? "hidden" : ""}>

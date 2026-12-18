@@ -37,7 +37,7 @@ function render() {
       activeDeptId = dept.id;
       taskMachineFilter = "";
       taskSummaryFilter = "total";
-      deptTab = "tasks";
+      deptTab = "dashboard";
       calEmpId = deptEmployees(dept.id)[0]?.id ?? null;
     }
     view = "department";

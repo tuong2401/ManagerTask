@@ -112,6 +112,15 @@
 
   .emp-row { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; margin-bottom: 2px; }
   .emp-row:hover { background: var(--panel-2); }
+  .emp-row.emp-manager { --role-dot: #dc2626; --role-text: #a31b1b; background: #ffeded; }
+  .emp-row.emp-leader { --role-dot: #eab308; --role-text: #795000; background: #fff5bf; }
+  .emp-row:is(.emp-manager, .emp-leader) {
+    border-inline-start: 4px solid var(--role-dot);
+  }
+  .emp-row:is(.emp-manager, .emp-leader) :is(.emp-name, .emp-role, .emp-code) {
+    color: var(--role-text);
+    font-weight: 600;
+  }
   .emp-row.active { background: var(--blue-soft); border-color: var(--blue); }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .emp-info { flex: 1; min-width: 0; }
@@ -535,10 +544,21 @@
   background: transparent;
 }
 
-.machine-entry-delete {
-  display: block;
-  margin-block-start: 8px;
-  margin-inline-start: auto;
+.machine-entry-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.machine-delivery-date {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #fff1cd;
+  color: #864500;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .machine-detail-summary,
@@ -591,6 +611,23 @@
   border-bottom: 1px solid var(--border);
 }
 
+.history-destination:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  background: var(--blue-soft);
+}
+
+.machine-task-rows tbody tr.history-unlinked {
+  cursor: default;
+}
+
+.machine-task-rows .history-value {
+  min-width: 110px;
+  max-width: 300px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .machine-task-rows th {
   background: #e3eef9;
   color: #193b60;
@@ -610,8 +647,15 @@
   background: var(--blue-soft);
 }
 
-.machine-task-rows td:nth-child(3) {
+.machine-task-rows .machine-progress-cell {
   width: 24%;
+}
+
+.machine-task-rows select,
+.machine-task-rows input[type="date"] {
+  min-width: 145px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .machine-task-rows .machine-progress {
@@ -1055,6 +1099,14 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   gap: 8px;
+  max-height: clamp(190px, 42vh, 410px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
 }
 
 .dashboard-machine-mini {

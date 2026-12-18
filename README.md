@@ -55,3 +55,8 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 Chỉ cần mở `index.html` bằng trình duyệt (double-click hoặc kéo thả vào
 trình duyệt) — không cần cài đặt gì thêm. Khi chưa cấu hình Firebase
 (`js/01-config.js`), app tự chạy "chế độ xem thử" với dữ liệu mẫu.
+# Lịch sử thay đổi
+
+Nhật ký được lưu trong trường `changeHistory` của tài liệu Firestore `tcc/data`. Khi lưu, ứng dụng so sánh dữ liệu với phiên bản đã lưu và ghi nhật ký cùng lần cập nhật nếu có thay đổi.
+
+Nút **Xóa toàn bộ lịch sử** đặt trường `changeHistory` về danh sách rỗng sau khi xác nhận. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.

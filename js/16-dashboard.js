@@ -78,7 +78,8 @@ function renderDashboardMachineCounts(machines, tasks) {
         centerSub: machineText("máy", "machines"), total: rows.length })}
     </div>
     <div class="dashboard-chart-details">
-    <div class="dashboard-machine-list">
+    <div class="dashboard-machine-list" tabindex="0" role="region"
+      aria-label="${machineText("Tiến độ từng máy", "Progress by machine")}">
       ${rows.map(({ machine, progress, status }) => `
         <button type="button" class="dashboard-machine-mini" data-machine="${escapeAttr(machine.id)}"
           title="${machineText(...MACHINE_SCHEDULE_STATUSES[status].label)}"
