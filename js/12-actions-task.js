@@ -60,7 +60,7 @@ async function setStatus(id, newStatus) {
     render();
     return;
   }
-  t.status = newStatus;
+  applyTaskStatus(t, newStatus);
   render();
   await saveData();
 }
@@ -82,7 +82,7 @@ async function reopenTask(id) {
   }
   const t = tasks.find((x) => x.id === id);
   if (!t) return;
-  t.status = "todo";
+  applyTaskStatus(t, "todo");
   render();
   await saveData();
 }
@@ -114,7 +114,8 @@ async function updateField(id, field, value) {
     }
   }
   if (field === "assigneeId" && value && employeeById(value)?.departmentId !== t.departmentId) return;
-  t[field] = field === "assembly" ? value.trim() : value;
+  if (field === "status") applyTaskStatus(t, value);
+  else t[field] = field === "assembly" ? value.trim() : value;
   render();
   await saveData();
 }
@@ -126,6 +127,16 @@ function parseTaskProgress(value) {
   return Number.isInteger(progress) && progress >= 0 && progress <= 100 ? progress : null;
 }
 
+function applyTaskStatus(task, status) {
+  task.status = status;
+  if (status === "todo" || (!isTaskFinished(task) && task.progress === 100)) task.progress = 0;
+}
+
+function applyTaskProgress(task, progress) {
+  task.progress = progress;
+  task.status = progress === 100 ? "done" : progress === 0 ? "todo" : "doing";
+}
+
 async function updateTaskProgress(id, value) {
   const task = taskById(id);
   if (!canUpdateTaskProgress(task)) return;
@@ -135,7 +146,7 @@ async function updateTaskProgress(id, value) {
     render();
     return;
   }
-  task.progress = progress;
+  applyTaskProgress(task, progress);
   render();
   await saveData();
 }
@@ -157,12 +168,13 @@ async function saveTaskModal(id) {
     progressEl.reportValidity();
     return;
   }
+  const progressChanged = progress !== undefined && progress !== taskProgress(t);
   const statusEl = document.getElementById("m-status");
   if (statusEl) {
     const newStatus = statusEl.value;
     if (newStatus && newStatus !== t.status) {
       if (canChangeTaskStatus(t, newStatus)) {
-        t.status = newStatus;
+        applyTaskStatus(t, newStatus);
       }
     }
   }
@@ -187,7 +199,7 @@ async function saveTaskModal(id) {
     const notesEl = document.getElementById("m-notes");
     if (notesEl) t.notes = notesEl.value;
   }
-  if (progress !== undefined && t.status !== "todo" && !isTaskFinished(t)) t.progress = progress;
+  if (progressChanged && !isTaskFinished(t)) applyTaskProgress(t, progress);
   const priority = document.getElementById("m-priority")?.value;
   if (canChangeTaskPriority(t) && Object.hasOwn(PRIORITY, priority)) t.priority = priority;
   taskModalId = null;

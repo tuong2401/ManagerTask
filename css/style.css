@@ -247,6 +247,7 @@
   .task-title-btn { background: none; border: none; padding: 0; text-align: left; font-weight: 500; color: var(--text); text-decoration: underline dotted; text-underline-offset: 3px; }
   .task-title-btn:hover { color: var(--blue); background: none; }
   .col-assignee { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-pic-select { width: 100%; min-width: 0; padding: 5px 4px; font: inherit; text-overflow: ellipsis; }
   .col-date { white-space: nowrap; font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
   .col-date.overdue { color: var(--red); font-weight: 600; }
 
@@ -589,6 +590,20 @@
   gap: 12px;
 }
 
+.machine-options {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.machine-options > button { justify-self: start; }
+.machine-option-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.machine-option-row input { min-width: 0; }
+
 .machine-work-form label {
   display: grid;
   gap: 6px;
@@ -658,7 +673,7 @@
   box-sizing: border-box;
 }
 
-.machine-task-rows .machine-progress {
+.machine-task-rows .task-progress-cell {
   min-width: 110px;
 }
 
