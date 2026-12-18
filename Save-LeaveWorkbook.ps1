@@ -170,19 +170,8 @@ function Write-LeaveWorkbook($Request, [string]$WorkbookPath, [string]$ImagePath
             else { $signatureExists = $true }
         }
         if ($signatureReady) {
-            $area = $sheet.Range('F18:G18')
-            $shape = $sheet.Shapes.AddPicture($ImagePath, 0, -1, $area.Left + 4, $area.Top + 4, -1, -1)
-            $shape.Name = $shapeName
-            $shape.LockAspectRatio = -1
-            $scale = [math]::Min(1, [math]::Min(($area.Width - 8) / $shape.Width, ($area.Height - 24) / $shape.Height))
-            $shape.Width = $shape.Width * $scale
-            $shape.Left = $area.Left + ($area.Width - $shape.Width) / 2
-            $shape.Top = $area.Top + 4
-            $approvalDate = Format-LeaveDate $Request.approvedDate
-            Set-LeaveCellText $sheet 'F18' $approvalDate.ToString('yyyy/MM/dd')
+            Set-LeaveSignature $sheet $ImagePath $shapeName
             $signatureExists = $true
-        } elseif ($Request.status -ne 'approved') {
-            Set-LeaveCellText $sheet 'F18' $template.Range('F18').Text
         }
         $sheet.Visible = -1
         $sheet.Activate()
@@ -192,6 +181,22 @@ function Write-LeaveWorkbook($Request, [string]$WorkbookPath, [string]$ImagePath
         if ($book) { $book.Close($false) }
         $excel.Quit()
     }
+}
+
+function Set-LeaveSignature($Sheet, [string]$ImagePath, [string]$ShapeName) {
+    $area = $Sheet.Range('F18:G18')
+    $availableHeight = $area.Height - 18.0
+    $shape = $Sheet.Shapes.AddPicture($ImagePath, 0, -1, $area.Left, $area.Top, -1, -1)
+    $shape.Name = $ShapeName
+    $shape.LockAspectRatio = -1
+    # Keep the scale fractional for large PNGs. Reserve the bottom line for the date.
+    $scale = [math]::Min([double](($area.Width - 8.0) / $shape.Width), [double](($availableHeight - 6.0) / $shape.Height))
+    $shape.Width = [single]($shape.Width * $scale)
+    $shape.Left = [single]($area.Left + ($area.Width - $shape.Width) / 2)
+    $shape.Top = [single]($area.Top + ($availableHeight - $shape.Height) / 2)
+    $shape.Visible = -1
+    $shape.DrawingObject.PrintObject = $true
+    if ($shape.Width -lt 1 -or $shape.Height -lt 1) { throw 'Ảnh chữ ký có kích thước không hợp lệ.' }
 }
 
 function Show-LeavePrintDialog([string]$Id, [string]$WorkbookPath) {
