@@ -1,0 +1,122 @@
+function overviewDays(date) {
+  if (!date) return "—";
+  const days = Math.round((Date.parse(date) - Date.parse(leaveToday())) / 86400000);
+  if (!days) return machineText("Hôm nay", "Today");
+  return days < 0 ? machineText(`Trễ ${-days} ngày`, `${-days} days late`)
+    : machineText(`Còn ${days} ngày`, `${days} days left`);
+}
+
+function overviewBar(percent) {
+  return `<div class="overview-bar"><progress max="100" value="${percent}"></progress><b>${percent}%</b></div>`;
+}
+
+function overviewCategory(group, tasks) {
+  const progress = machineProgress(tasks);
+  const start = tasks.map(task => task.startDate).filter(Boolean).sort()[0];
+  const due = tasks.map(taskDueDate).filter(Boolean).sort().at(-1);
+  const icons = { mechanical: "cog", electrical: "lightning", mechanicalLR: "grid", electricalLR: "lightning",
+    purchasing: "folder", testing: "wrench", shipping: "clipboard", other: "list" };
+  let status = "todo";
+  if (progress.late) status = "overdue";
+  else if (progress.total && progress.done === progress.total) status = "done";
+  else if (progress.doing || progress.done || progress.percent) status = "doing";
+  else if (tasks.some(task => task.status === "pending")) status = "pending";
+  return `<tr data-group="${group}" onclick="setMachineDetailTab(this.dataset.group)">
+    <td><button type="button">${icons[group] === "lightning" ? "⚡" : ic(icons[group])} ${machineGroupLabel(group)}</button></td>
+    <td>${fmtDate(start)}</td><td>${fmtDate(due)}</td>
+    <td>${overviewBar(progress.percent)}</td>
+    <td>${progress.done} / ${progress.total}</td>
+    <td><span class="overview-status ${status}">${status === "overdue" ? t("overdue") : statusInfo(status).label}</span></td>
+  </tr>`;
+}
+
+function viewMachineTasks() {
+  filterId = null;
+  taskSummaryFilter = "total";
+  taskMachineFilter = selectedMachineId;
+  setDeptTab("tasks");
+}
+
+function renderMachineOverview(machine, items, groupItems, canEdit) {
+  const groups = MACHINE_PROGRESS_GROUPS.filter(key => key !== "other" || groupItems(key).length);
+  const tasks = groups.flatMap(groupItems);
+  const overall = machineDeliveryProgress(machine, tasks);
+  const start = tasks.map(task => task.startDate).filter(Boolean).sort()[0];
+  const info = [
+    [machineText("Mã dự án", "Project code"), machine.projectCode],
+    [machineText("Tên dự án", "Project name"), machine.name],
+    [machineText("Khách hàng", "Customer"), machine.customer],
+    [machineText("Mã đơn hàng", "Order number"), machine.po],
+    [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
+    ["Option", machineOptions(machine).join(", ")],
+  ];
+  const milestones = [
+    [machineText("Nhận đơn hàng", "Order received"), machine.orderReceivedDate],
+    [machineText("Bắt đầu", "Start"), start],
+    [t("col_deadline"), machine.deliveryDate],
+  ];
+  const open = tasks.filter(task => !isTaskFinished(task));
+  const upcoming = open.filter(task => taskDueDate(task) && !isOverdue(task))
+    .sort((a,b) => taskDueDate(a).localeCompare(taskDueDate(b))).slice(0,3);
+  const overdue = open.filter(isOverdue);
+  const meeting = groupItems("meetings").filter(task => !isTaskFinished(task) && task.startDate >= leaveToday())
+    .sort((a,b) => a.startDate.localeCompare(b.startDate))[0];
+  const stats = [
+    {label:t("stat_completed"), value:overall.done, color:"green", icon:"check"},
+    {label:t("stat_in_progress"), value:open.filter(task => !isOverdue(task) && task.status === "doing").length, color:"blue", icon:"cog"},
+    {label:machineText("Chưa bắt đầu","Not started"), value:open.filter(task => !isOverdue(task) && task.status === "todo").length, color:"border-strong", icon:"list"},
+    {label:t("stat_overdue"), value:overdue.length, color:"red", icon:"alert"},
+  ];
+  const waiting = tasks.length - stats.reduce((total, stat) => total + stat.value, 0);
+  if (waiting) stats.push({label:statusInfo("pending").label, value:waiting, color:"amber", icon:"calendar"});
+  const total = {label:machineText("Tổng công việc","Total tasks"),value:tasks.length,color:"blue",icon:"clipboard"};
+  const headings = [machineText("Hạng mục","Category"),t("excel_col_start"),t("col_deadline"),
+    machineText("Tiến độ","Progress"),machineText("Hoàn thành / Tổng","Done / Total"),t("col_status")];
+  return `<div class="mo">
+    <div class="mo-top">
+      <section>
+        <h3>${ic("grid")} ${machineText("Thông tin dự án","Project information")}</h3>
+        <div class="mo-info">
+          <img class="mo-art" src="assets/tazmo-machine.jpg" alt="${machineText("Máy TAZMO", "TAZMO machine")}">
+          <dl>${info.map(([label,value]) => `<div><dt>${label}</dt><dd>${escapeHtml(String(value || "—"))}</dd></div>`).join("")}</dl>
+        </div>
+      </section>
+      <section class="mo-time">
+        <h3>${ic("calendar")} ${machineText("Thời gian dự án","Project timeline")} ${renderMachineScheduleBadge(overall.status)}</h3>
+        <div class="mo-milestones">${milestones.map(([label,date]) => `<div class="${date && date <= leaveToday() ? "reached" : ""}">
+          <i></i><strong>${label}</strong>${fmtDate(date)}</div>`).join("")}</div>
+        <div class="mo-bottom">
+          <div><strong>${machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
+          <b class="${overall.pastDelivery && overall.remaining ? "late" : ""}">${ic("calendar")} ${overall.status === "done" ? t("stat_completed") : overviewDays(machine.deliveryDate)}</b>
+          ${canEdit ? `<button class="machine-edit-btn" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
+        </div>
+      </section>
+    </div>
+    ${editingMachine && canEdit ? renderWorkspaceMachineForm(machine) : ""}
+    <section class="mo-stats">${[total,...stats].map(stat => `<div style="--tone:var(--${stat.color})">
+      ${ic(stat.icon)}<span>${stat.label}</span><b>${stat.value}</b></div>`).join("")}</section>
+    <div class="mo-main">
+      <section>
+        <h3>${ic("list")} ${machineText("Tiến độ theo hạng mục","Progress by category")}</h3>
+        <div class="table-wrap"><table><thead><tr>${headings.map(label => `<th>${label}</th>`).join("")}</tr></thead>
+          <tbody>${groups.map(group => overviewCategory(group,groupItems(group))).join("")}</tbody></table></div>
+      </section>
+      <aside>
+        <section><h3>${ic("grid")} ${machineText("Tổng quan tiến độ","Progress overview")}</h3>
+          <div class="mo-chart">${buildDonut(stats,{size:170,thickness:22,centerLabel:String(tasks.length),centerSub:machineText("công việc","tasks")})}
+            <div>${stats.map(stat => `<p><i style="background:var(--${stat.color})"></i>${stat.label}
+              <b>${stat.value} (${tasks.length ? Math.round(stat.value*100/tasks.length) : 0}%)</b></p>`).join("")}</div>
+          </div>
+        </section>
+        <section class="mo-due">
+          <h3>${ic("calendar")} ${machineText("Công việc sắp đến hạn","Upcoming tasks")} (${upcoming.length})</h3>
+          ${upcoming.length ? upcoming.map(task => `<div>${projectTaskTitle(task)}<time>${fmtDate(taskDueDate(task))}</time><b>${overviewDays(taskDueDate(task))}</b></div>`).join("") :
+            `<p>${machineText("Chưa có công việc sắp đến hạn.","No upcoming tasks.")}</p>`}
+          ${overdue.length ? `<h4>${t("overdue")} (${overdue.length})</h4>${overdue.map(task => `<div>${projectTaskTitle(task)}<b>${overviewDays(taskDueDate(task))}</b></div>`).join("")}` : ""}
+          ${meeting ? `<div>${machineGroupLabel("meetings")} · ${fmtDate(meeting.startDate)} ${projectTaskTitle(meeting)}</div>` : ""}
+          <button type="button" onclick="viewMachineTasks()">${machineText("Xem tất cả","View all")} →</button>
+        </section>
+      </aside>
+    </div>
+  </div>`;
+}

@@ -1,0 +1,23 @@
+.machine-picker {
+  max-width: min(260px, 68vw);
+  font-weight: 700;
+}
+.machine-detail-header .machine-group-tabs {
+  flex: 1 1 800px;
+  justify-content: space-between;
+}
+.machine-task-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.machine-task-heading h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+}
+.machine-task-heading .ic { color: var(--ocean); }
+.machine-task-heading .add-task-btn .ic { color: inherit; }
+.machine-task-heading .machine-tab-actions { margin: 0; padding: 0; }

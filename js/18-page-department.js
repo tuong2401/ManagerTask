@@ -137,10 +137,6 @@ function openHistoryTarget(row) {
       deptTab = "machines";
       selectWorkspaceMachine(task.machineId);
       const group = MACHINE_TASK_GROUPS.includes(task.machineGroup) ? task.machineGroup : "other";
-      if (group === "mechanical") {
-        selectedMechanicalSection = Object.hasOwn(MECHANICAL_DRAWING_SECTIONS, task.mechanicalSection)
-          ? task.mechanicalSection : "legacy";
-      }
       setMachineDetailTab(group);
       target = document.getElementById("machine-task-" + id);
     } else {
@@ -211,12 +207,14 @@ function renderChangeHistory(dept) {
         <td>${escapeHtml(entry.actor || "—")}</td>
       </tr>`);
       }));
-  return `<section class="machine-card">
-    <div class="toolbar">
+  return `<section class="machine-card history-panel">
+    <div class="summary-heading">
+      ${ic("clipboard")}
       <h2>${machineText("Lịch sử thay đổi", "Change history")}</h2>
       ${canClearChangeHistory() ? `<button type="button" class="machine-late" onclick="clearChangeHistory()" ${clearingChangeHistory ? "disabled" : ""}>${machineText("Xóa toàn bộ lịch sử", "Clear all history")}</button>` : ""}
     </div>
-    ${rows.length ? `<div class="table-wrap"><table class="machine-task-rows">
+    ${rows.length ? `<div class="table-wrap history-scroll" tabindex="0" role="region"
+      aria-label="${machineText("Lịch sử thay đổi", "Change history")}"><table class="machine-task-rows">
       <thead><tr>${[["Thời gian", "Time"], ["Thao tác", "Action"], ["Nội dung", "Item"], ["Trường", "Field"],
         ["Trước", "Before"], ["Sau", "After"], ["Người thực hiện", "Changed by"]]
         .map(([vi, en]) => `<th scope="col">${machineText(vi, en)}</th>`).join("")}</tr></thead>
@@ -344,9 +342,10 @@ function renderDeptEmployeesTab(dept) {
   });
 
   return `
-    <div class="dash-grid">
+    <div class="dash-grid employee-dashboard">
       <div class="dash-card">
         <div class="dash-card-head">${ic("users")} ${t("card_emp_manage")}</div>
+        <div class="employee-section-scroll" tabindex="0">
         ${empRows}
           ${
             hasPermission("employee:add")
@@ -370,10 +369,12 @@ function renderDeptEmployeesTab(dept) {
              </div>`
               : ""
           }
+        </div>
       </div>
 
       <div class="dash-card">
         <div class="dash-card-head">${ic("calendar")} ${t("card_leave_manage")}</div>
+        <div class="employee-section-scroll" tabindex="0">
         ${
           !showLeaveForm
             ? `<button class="small-btn" onclick="openLeaveForm()">${ic("plus")} ${t("btn_create_leave")}</button>`
@@ -415,10 +416,12 @@ function renderDeptEmployeesTab(dept) {
              </div>`
         }
         <div class="leave-list" style="margin-top:12px">${leaveList}</div>
+        </div>
       </div>
 
       <div class="dash-card" style="grid-column:1 / -1">
         <div class="dash-card-head">${ic("calendar")} ${t("card_attendance_cal")}</div>
+        <div class="employee-section-scroll" tabindex="0">
         ${
           emps.length
             ? `
@@ -439,6 +442,7 @@ function renderDeptEmployeesTab(dept) {
         `
             : `<div class="empty-dash">${t("empty_calendar")}</div>`
         }
+        </div>
       </div>
     </div>
   `;

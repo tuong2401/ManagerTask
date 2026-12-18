@@ -52,9 +52,28 @@ function render() {
   const taskScrollLeft = previousTaskList?.scrollLeft ?? 0;
   const previousMachineTab = document.getElementById("machine-tab-scroll");
   const machineTabScrollTop = previousMachineTab?.scrollTop ?? 0;
+  const previousMachines = document.getElementById("machine-search-results");
+  const machinesTop = previousMachines?.scrollTop ?? 0;
+  const employeeSections = Array.from(app.querySelectorAll(".employee-section-scroll"), section => ({
+    top: section.scrollTop,
+    hasForm: !!section.querySelector(".form")
+  }));
   app.classList.toggle("app-full-width", Boolean(currentUser && dept));
   app.classList.toggle("app-task-list", Boolean(currentUser && dept && deptTab === "tasks"));
   app.innerHTML = html;
+  const machinesList = document.getElementById("machine-search-results");
+  if (machinesList && machinesList.dataset.editing === previousMachines?.dataset.editing) {
+    machinesList.scrollTop = machinesTop;
+  }
+  app.querySelectorAll(".employee-section-scroll").forEach((section, index) => {
+    const previous = employeeSections[index];
+    const form = section.querySelector(".form");
+    if (form && !previous?.hasForm) {
+      section.scrollTop = form.getBoundingClientRect().top - section.getBoundingClientRect().top;
+    } else if (previous) {
+      section.scrollTop = previous.top;
+    }
+  });
   renderSyncBar();
   const taskList = document.getElementById("task-list-scroll");
   if (taskList) {
