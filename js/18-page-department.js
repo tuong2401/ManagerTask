@@ -445,6 +445,20 @@ function renderDeptEmployeesTab(dept) {
 }
 
 /* ---- Tab: Task công việc ---- */
+function renderTaskProgressInput(task) {
+  const progress = taskProgress(task);
+  return `<div class="task-progress-cell">
+    <input type="number" min="0" max="100" step="1" required
+      aria-label="${t("col_progress")}" value="${progress}"
+      style="--task-progress-fill:${progress}%" data-task="${escapeAttr(task.id)}"
+      ${canUpdateTaskProgress(task) ? "" : "disabled"}
+      onfocus="this.select()" onkeydown="if(event.key==='Enter') this.blur()"
+      oninput="if(this.validity.valid) this.style.setProperty('--task-progress-fill', this.valueAsNumber + '%')"
+      onchange="updateTaskProgress(this.dataset.task,this.value)">
+    <span aria-hidden="true">%</span>
+  </div>`;
+}
+
 function renderDeptTasksTab(dept) {
   const emps = deptEmployees(dept.id);
   const allDeptTasks = deptTasks(dept.id);
@@ -582,7 +596,13 @@ function renderDeptTasksTab(dept) {
                     style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
                     <td class="col-title"><button class="task-title-btn" onclick="openTaskModal('${task.id}')">${escapeHtml(task.title)}</button></td>
                     <td>${escapeHtml(machinesById.get(task.machineId)?.name || t("filter_no_machine"))}</td>
-                    <td class="col-assignee"><span class="assignee-cell">${emp ? `<span class="dot" style="background:var(--${emp.color})"></span>${escapeHtml(emp.name)}` : t("unassigned")}</span></td>
+                    <td class="col-assignee">
+                      <select class="task-pic-select" aria-label="${t("col_pic")}" ${isManager && canEdit ? "" : "disabled"}
+                        onchange="updateField(this.closest('tr').dataset.taskId,'assigneeId',this.value)">
+                        <option value="">${t("unassigned")}</option>
+                        ${emps.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === emp?.id ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
+                      </select>
+                    </td>
                     <td><select class="status-select priority-select"
                       aria-label="${t("col_priority")}" style="color:var(--${prio.color});border-color:var(--${prio.color})"
                       data-task="${escapeAttr(task.id)}" ${canChangeTaskPriority(task) ? "" : "disabled"}
@@ -607,16 +627,7 @@ function renderDeptTasksTab(dept) {
                       </div>
                     </td>
                     <td class="col-notes"><textarea class="notes-edit" rows="1" placeholder="${t("notes_placeholder")}" ${!canEditNotes ? "disabled" : ""} title="${escapeAttr(task.notes || "")}" onchange="updateField('${task.id}','notes',this.value)">${escapeHtml(task.notes || "")}</textarea></td>
-                    <td><div class="task-progress-cell">
-                      <input type="number" min="0" max="100" step="1" required
-                        aria-label="${t("col_progress")}" value="${taskProgress(task)}"
-                        style="--task-progress-fill:${taskProgress(task)}%"
-                        data-task="${escapeAttr(task.id)}"
-                        ${canUpdateTaskProgress(task) ? "" : "disabled"}
-                        oninput="if(this.validity.valid) this.style.setProperty('--task-progress-fill', this.valueAsNumber + '%')"
-                        onchange="updateTaskProgress(this.dataset.task,this.value)">
-                      <span aria-hidden="true">%</span>
-                    </div></td>
+                    <td>${renderTaskProgressInput(task)}</td>
                     <td><div class="actions-cell">
                       <span class="row-resizer" title="${t("drag_row_height")}" onmousedown="startRowResize(event,this)">${ic("grip")}</span>
                       ${canDelete ? `<button class="icon-btn danger" onclick="deleteTask('${task.id}')" aria-label="${t("btn_delete")}">${ic("trash")}</button>` : ""}

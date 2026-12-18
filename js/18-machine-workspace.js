@@ -200,13 +200,16 @@ async function saveWorkspaceMachine(event) {
   const details = {
     name,
     quantity,
-    hasConveyor: fields.get("hasConveyor") === "yes",
+    options: [...new Set(fields.getAll("machineOption").map((value) => value.trim()).filter(Boolean))],
     po: fields.get("po").trim(),
     customer: fields.get("customer").trim(),
     orderReceivedDate: fields.get("orderReceivedDate"),
     deliveryDate: fields.get("deliveryDate"),
   };
-  if (machine) Object.assign(machine, details);
+  if (machine) {
+    Object.assign(machine, details);
+    delete machine.hasConveyor;
+  }
   else {
     const newMachine = { id: uid("m"), departmentId: dept.id, completed: false, ...details };
     machines.push(newMachine);
@@ -279,6 +282,11 @@ function machineDeliveryProgress(machine, items, now = new Date()) {
   };
 }
 
+function machineOptions(machine) {
+  if (Array.isArray(machine?.options)) return machine.options;
+  return machine?.hasConveyor ? ["Băng tải"] : [];
+}
+
 function renderMachineIdentity(machine, progress, showDelivery = true) {
   return `
     <div class="machine-head">
@@ -294,8 +302,10 @@ function renderMachineIdentity(machine, progress, showDelivery = true) {
       ${showDelivery ? " · " + t("machine_delivery_date", { date: fmtDate(machine.deliveryDate) }) : ""}
     </div>
     <div class="machine-meta">
-      ${machineText("Số lượng máy", "Machine quantity")}: ${escapeHtml(String(machine.quantity ?? 1))} ·
-      ${machineText("Băng tải", "Conveyor")}: ${machine.hasConveyor === true ? machineText("Có", "Yes") : machine.hasConveyor === false ? machineText("Không", "No") : "—"}
+      ${machineText("Số lượng máy", "Machine quantity")}: ${escapeHtml(String(machine.quantity ?? 1))}
+    </div>
+    <div class="machine-meta">
+      Option: ${escapeHtml(machineOptions(machine).join(", ") || "—")}
     </div>`;
 }
 
@@ -311,21 +321,40 @@ function renderMachineScheduleBadge(key) {
   return `<span class="badge mono machine-schedule-badge" style="color:var(--${status.color});border-color:currentColor">${machineText(...status.label)}</span>`;
 }
 
+function renderMachineOptionRow(value = "") {
+  return `<div class="machine-option-row">
+    <input name="machineOption" list="machine-option-suggestions" aria-label="Option"
+      placeholder="${machineText("Ví dụ: Băng tải", "Example: Conveyor")}" value="${escapeAttr(value)}">
+    <button type="button" class="machine-late" aria-label="${machineText("Xóa option", "Remove option")}"
+      onclick="this.parentElement.remove()">${ic("trash")}</button>
+  </div>`;
+}
+
+function addMachineOptionRow(button) {
+  button.insertAdjacentHTML("beforebegin", renderMachineOptionRow());
+  button.previousElementSibling.querySelector("input").focus();
+}
+
 function renderWorkspaceMachineForm(machine) {
+  const options = machineOptions(machine);
+  const suggestions = new Set(["Băng tải", ...deptMachines(activeDeptId).flatMap(machineOptions)]);
   return `
     <form class="task-form machine-work-form" onsubmit="saveWorkspaceMachine(event)">
       <div class="machine-fields">
         <label>${machineText("Tên máy", "Machine name")}<input name="name" required value="${escapeAttr(machine?.name || "")}"></label>
         <label>${machineText("Mã đơn hàng", "Order number")}<input name="po" value="${escapeAttr(machine?.po || "")}"></label>
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
-        <label>${machineText("Băng tải", "Conveyor")}<select name="hasConveyor" required>
-          <option value="" disabled ${machine?.hasConveyor == null ? "selected" : ""}>${machineText("Chọn", "Select")}</option>
-          <option value="yes" ${machine?.hasConveyor === true ? "selected" : ""}>${machineText("Có", "Yes")}</option>
-          <option value="no" ${machine?.hasConveyor === false ? "selected" : ""}>${machineText("Không", "No")}</option>
-        </select></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
         <label>${machineText("Ngày giao hàng", "Delivery date")}<input name="deliveryDate" type="date" value="${escapeAttr(machine?.deliveryDate || "")}"></label>
+        <div class="machine-options">
+          <span>Option</span>
+          <datalist id="machine-option-suggestions">
+            ${Array.from(suggestions, (value) => `<option value="${escapeAttr(value)}"></option>`).join("")}
+          </datalist>
+          ${(options.length ? options : [""]).map(renderMachineOptionRow).join("")}
+          <button type="button" onclick="addMachineOptionRow(this)">${ic("plus")} ${machineText("Thêm option", "Add option")}</button>
+        </div>
       </div>
       <div class="form-error" role="alert"></div>
       <div class="machine-actions">
@@ -476,7 +505,6 @@ function renderMachineTaskRows(items, group) {
   return `<div class="table-wrap"><table class="machine-task-rows">
     <thead><tr>${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
     <tbody>${items.map((task) => {
-    const progress = taskProgress(task);
     const overdue = isOverdue(task);
     const disabled = hasPermission("task:edit", task.departmentId) && canEditTask(task) ? "" : "disabled";
     return `<tr class="${overdue ? "machine-task-overdue" : ""}"
@@ -498,10 +526,7 @@ function renderMachineTaskRows(items, group) {
         <span class="badge mono" style="color:var(--${statusInfo(task.status).color});border-color:currentColor">${machineTaskStatus(task, group)}</span>
         ${overdue ? `<span class="machine-meta machine-late">${t("overdue")}</span>` : ""}
       </td>
-      ${showProgress ? `<td class="machine-progress-cell"><span class="machine-progress">
-        <progress value="${progress}" max="100" aria-label="${t("col_progress")}"></progress>
-        <strong>${progress}%</strong>
-      </span></td>` : ""}
+      ${showProgress ? `<td class="machine-progress-cell">${renderTaskProgressInput(task)}</td>` : ""}
     </tr>`;
   }).join("")}</tbody></table></div>`;
 }

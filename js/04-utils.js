@@ -189,7 +189,7 @@ function canChangeTaskPriority(task) {
 }
 
 function canUpdateTaskProgress(task) {
-  return Boolean(task && task.status !== "todo" && !isTaskFinished(task) && canEditTaskNotes(task));
+  return Boolean(task && !isTaskFinished(task) && canEditTaskNotes(task) && canChangeTaskStatus(task, "doing"));
 }
 
 function canDeleteTask(task) {
