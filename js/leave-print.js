@@ -17,7 +17,9 @@ function leavePrintFields(leave) {
     submitted: details.submittedDate, from: leave.fromDate, to: leave.toDate
   })) {
     const [year, month, day] = (date || "").split("-");
-    fields[key] = (year || "……") + " 年 " + (month || "…") + " 月 " + (day || "…") + " 日";
+    fields[key + "Year"] = (year || "……") + "年";
+    fields[key + "Month"] = (month || "…") + "月";
+    fields[key + "Day"] = (day || "…") + (key === "submitted" ? "日届" : "日");
   }
   return fields;
 }
@@ -41,7 +43,7 @@ function previewLeave(id) {
   dialog.onclose = () => dialog.remove();
   frame.onload = async () => {
     const doc = frame.contentDocument;
-    if (!doc?.querySelector("#leave-form")) {
+    if (!doc?.querySelector("#leave-form img")?.naturalWidth || !doc.styleSheets.length) {
       dialog.querySelector("strong").textContent = machineText("Không tải được mẫu đơn", "Template unavailable");
       return;
     }
@@ -52,6 +54,13 @@ function previewLeave(id) {
       type.classList.toggle("chosen", type.dataset.type === fields.leaveType);
     }
     await doc.fonts.ready;
+    for (const text of doc.querySelectorAll("text[data-width]")) {
+      const width = Number(text.dataset.width);
+      if (text.getComputedTextLength() > width) {
+        text.setAttribute("textLength", width);
+        text.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    }
     print.disabled = false;
   };
   print.onclick = () => {

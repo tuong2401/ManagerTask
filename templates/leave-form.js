@@ -1,3 +1,5 @@
+// Coordinates are PDF points from Excel's A4 export of BM-NS-DX-001_V4.
+// The blank artwork is a 720 dpi crop starting at the page origin.
 const LEAVE_FORM_HTML = `<!doctype html>
 <html lang="vi">
 <head>
@@ -7,50 +9,41 @@ const LEAVE_FORM_HTML = `<!doctype html>
 </head>
 <body>
 <main id="leave-form">
-  <header>
-    <strong>TAZMO VIET NAM CO., LTD.</strong><span>BM-NS-DX-001_V4</span>
-    <i>Phòng Tổng vụ</i><span>Ngày sửa đổi: 15/06/2023</span>
-  </header>
-  <h1 lang="ja">有給／欠勤／振替休日／特休.届</h1>
-  <div class="types">NGHỈ: <span data-type="annual">PHÉP NĂM</span>/<span data-type="unpaid">KHÔNG LƯƠNG</span>/<span data-type="compensatory">NGHỈ BÙ</span>/<span data-type="special">ĐẶC BIỆT</span></div>
-  <div class="submitted"><span data-field="submitted"></span>届<br>Ngày nộp đơn (năm/tháng/ngày)</div>
-  <section class="identity">
-    <div>社員№: <span data-field="employeeCode"></span><br>MSNV</div>
-    <div>氏名: <span data-field="employeeName"></span><br>Họ tên</div>
-    <div>部門: <span data-field="departmentName"></span><br>Bộ phận</div>
-    <div>グループ: <span data-field="team"></span><br>Tổ/nhóm</div>
-  </section>
-  <section class="period">
-    <div>期　間 <span>自.　<b data-field="from"></b></span></div>
-    <div>Số ngày nghỉ / 日間: <b data-field="dayCount"></b></div>
-    <div>Thời gian nghỉ từ <span>năm　 tháng　 ngày</span></div>
-    <div>(Từ / 自: <b data-field="fromTime"></b>)</div>
-    <div><span>至.　<b data-field="to"></b></span></div>
-    <div>(Đến / 至: <b data-field="toTime"></b>)</div>
-    <div>đến <span>năm　 tháng　 ngày</span></div>
-    <div>Cơm trưa / 昼食: <b data-field="lunch"></b></div>
-  </section>
-  <div class="reason">Lí do / 理由: <span data-field="reason"></span></div>
-  <section class="signatures">
-    <table>
-      <thead><tr>
-        <th>(1) Người viết đơn<br>申請者</th>
-        <th>(2) Xác nhận<br>確認</th>
-        <th>(3) Xác nhận<br>確認</th>
-        <th>(4) Phê duyệt<br>承認</th>
-      </tr></thead>
-      <tbody><tr><td>……/……/……</td><td>……/……/……</td><td>……/……/……</td><td>……/……/……</td></tr></tbody>
-    </table>
-    <table>
-      <thead><tr><th>(5) Tiếp nhận (TV)<br>受け取る (総務)</th></tr></thead>
-      <tbody><tr><td>……/……/……</td></tr></tbody>
-    </table>
-  </section>
-  <footer>
-    * (2) Tổ trưởng/phó, (3) Trưởng/phó BP, (4) Quản lý cấp cao/Ban giám đốc<br>
-    * Ban giám đốc duyệt từ Quản lý cấp cao, Cố vấn trở lên<br>
-    * Trình tự ký tên: (1)→(2)→(3)→(4). Ghi rõ tên người ký và ngày ký
-  </footer>
+  <img src="templates/leave-form.png" alt="BM-NS-DX-001_V4">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 267">
+    <g stroke="black" stroke-width=".7">
+      <path data-type="annual" d="M72 43h44.2"/>
+      <path data-type="unpaid" d="M118.63 43h65.17"/>
+      <path data-type="compensatory" d="M186.21 43h36.19"/>
+      <path data-type="special" d="M224.8 43h40.1"/>
+    </g>
+    <g text-anchor="end">
+      <text x="124.28" y="52.45" data-field="submittedYear"/>
+      <text x="151.04" y="52.45" data-field="submittedMonth"/>
+      <text x="177.8" y="52.45" data-field="submittedDay"/>
+    </g>
+    <text x="20.28" y="74" data-width="103">社員№: <tspan data-field="employeeCode"/></text>
+    <text x="127.34" y="74" data-width="163">氏名: <tspan data-field="employeeName"/></text>
+    <text x="20.28" y="96.2" data-width="103">部門: <tspan data-field="departmentName"/></text>
+    <text x="127.34" y="96.2" data-width="163">グループ: <tspan data-field="team"/></text>
+    <text x="47.04" y="119.6">自.</text>
+    <text x="47.04" y="142.4">至.</text>
+    <g text-anchor="end">
+      <text x="97.52" y="119.6" data-field="fromYear"/>
+      <text x="124.28" y="119.6" data-field="fromMonth"/>
+      <text x="151.04" y="119.6" data-field="fromDay"/>
+      <text x="97.52" y="142.4" data-field="toYear"/>
+      <text x="124.28" y="142.4" data-field="toMonth"/>
+      <text x="151.04" y="142.4" data-field="toDay"/>
+      <g font-size="7.92">
+        <text x="289.72" y="119.6">Số ngày nghỉ / 日間: <tspan data-field="dayCount"/></text>
+        <text x="289.72" y="131">(Từ / 自: <tspan data-field="fromTime"/>)</text>
+        <text x="289.72" y="142.4">(Đến / 至: <tspan data-field="toTime"/>)</text>
+        <text x="289.72" y="153.8">Cơm trưa / 昼食: <tspan data-field="lunch"/></text>
+      </g>
+    </g>
+    <text x="20.28" y="165.2" data-width="269">Lí do / 理由: <tspan data-field="reason"/></text>
+  </svg>
 </main>
 </body>
 </html>`;

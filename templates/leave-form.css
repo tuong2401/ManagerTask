@@ -1,28 +1,10 @@
-@page { size: A4 portrait; margin: 13mm; }
-* { box-sizing: border-box; }
-body { margin: 0; font: 12pt/1.65 "Times New Roman", "Yu Mincho", serif; }
-main { background: white; border: .25mm solid; padding: 2mm; overflow-wrap: anywhere; }
-header, .identity, .period, .signatures { display: grid; align-items: start; }
-header, .identity { grid-template-columns: 40% 60%; }
-header span, h1, .types, .submitted { text-align: center; }
-h1 { font-size: 15pt; margin: 2mm 0 0; text-decoration: underline; }
-.types { font-size: 12.5pt; }
-.chosen { font-weight: bold; text-decoration: underline 2px; text-underline-offset: 3px; }
-.submitted, .period { font-variant-numeric: tabular-nums; }
-.identity, .period { margin-top: 3mm; row-gap: 2mm; }
-.period { grid-template-columns: 54% 46%; }
-.period div:nth-child(even) { text-align: right; }
-.period span { float: right; }
-b { font-weight: normal; }
-[data-field]:empty { display: inline-block; min-width: 14mm; border-bottom: 1px dotted; }
-.reason { margin: 3mm 0; white-space: pre-wrap; }
-.signatures { grid-template-columns: 4fr 1fr; gap: 3mm; break-inside: avoid; }
-table { border-collapse: collapse; width: 100%; table-layout: fixed; text-align: center; }
-th, td { border: .25mm solid; }
-th { font: 10pt/1.35 "Times New Roman", "Yu Mincho", serif; height: 14mm; }
-td { height: 33mm; vertical-align: bottom; font-size: 11pt; }
-footer { margin-top: 2mm; font-size: 11pt; break-inside: avoid; }
+@page { size: A4 portrait; margin: 0; }
+body { margin: 0; }
+main { position: relative; width: 300pt; height: 267pt; background: white; }
+img, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+svg { font: 8.28px "Times New Roman", "MS Mincho", "Yu Mincho", serif; }
+[data-type]:not(.chosen) { display: none; }
 @media screen {
   body { background: #e5edee; padding: 12px; }
-  main { width: 184mm; margin: auto; box-shadow: 0 2px 10px #16353625; }
+  main { margin: auto; width: min(100%, 300pt); height: auto; aspect-ratio: 300 / 267; }
 }
