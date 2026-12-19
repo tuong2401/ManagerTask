@@ -1,3 +1,11 @@
+.leave-signature-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 10px;
+  font-size: 13px;
+}
 .leave-preview {
   width: min(850px, 96vw);
   max-width: 96vw;

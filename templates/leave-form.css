@@ -2,6 +2,15 @@
 body { margin: 0; }
 main { position: relative; width: 300pt; height: 267pt; background: white; }
 img, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* F18:G18, above the handwritten date line. Coordinates in Excel PDF points. */
+.approval-signature {
+  inset: auto;
+  left: calc(128 / 300 * 100%);
+  top: calc(190 / 267 * 100%);
+  width: calc(48 / 300 * 100%);
+  height: calc(28 / 267 * 100%);
+  object-fit: contain;
+}
 svg { font: 8.28px "Times New Roman", "MS Mincho", "Yu Mincho", serif; }
 [data-type]:not(.chosen) { display: none; }
 @media screen {

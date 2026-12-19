@@ -1,7 +1,11 @@
+// Keep manually selected signatures in memory only, scoped to the current user.
+let leaveSignature = null;
+
 function leavePrintFields(leave) {
   const details = leave.formDetails || {};
   const employee = employeeById(leave.employeeId);
   const fields = {
+    status: leave.status,
     team: details.team,
     leaveType: details.leaveType,
     dayCount: details.dayCount,
@@ -39,6 +43,72 @@ function previewLeave(id) {
     <iframe title="${title}"></iframe>`;
   const [print, close] = dialog.querySelectorAll("button");
   const frame = dialog.querySelector("iframe");
+  const canSign = item => item?.status === "approved" &&
+    hasPermission("leave:approve", item.departmentId) && currentUser.id !== item.employeeId;
+  const signer = currentUser.id;
+  let busy = false;
+  async function loadSignature(src) {
+    const doc = frame.contentDocument;
+    const image = doc.createElement("img");
+    image.className = "approval-signature";
+    image.alt = "";
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(reject, 8000);
+      image.onload = () => { clearTimeout(timer); resolve(); };
+      image.onerror = () => { clearTimeout(timer); reject(); };
+      image.src = src;
+    });
+    if (!dialog.open || !canSign(leave) || signer !== currentUser.id) return;
+    doc.querySelector(".approval-signature")?.remove();
+    doc.querySelector("#leave-form").append(image);
+  }
+  async function setupSignature() {
+    const bar = document.createElement("div");
+    bar.className = "leave-signature-tools";
+    const label = document.createElement("span");
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = "image/png,image/jpeg";
+    picker.hidden = true;
+    const choose = document.createElement("button");
+    choose.type = "button";
+    choose.textContent = machineText("Chọn chữ ký", "Select signature");
+    choose.onclick = () => picker.click();
+    bar.append(label, choose, picker);
+    dialog.insertBefore(bar, frame);
+
+    async function update(file) {
+      busy = true;
+      print.disabled = choose.disabled = true;
+      label.textContent = machineText("Đang tải chữ ký…", "Loading signature…");
+      let url;
+      try {
+        if (file) {
+          if (!["image/png", "image/jpeg"].includes(file.type)) throw new Error("Invalid image");
+          url = URL.createObjectURL(file);
+        }
+        await loadSignature(url || "file:///Z:/THIET_KE/TK_DIEN/Tuong/Signature.png");
+        if (file) leaveSignature = { signer, file };
+        label.textContent = machineText("Đã chèn chữ ký vào ô (3)", "Signature added to box (3)");
+      } catch {
+        frame.contentDocument?.querySelector(".approval-signature")?.remove();
+        leaveSignature = null;
+        label.textContent = machineText("Chưa có chữ ký. Hãy chọn Signature.png.", "No signature. Select Signature.png.");
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+        busy = false;
+        print.disabled = choose.disabled = false;
+      }
+    }
+    picker.onchange = () => {
+      const file = picker.files[0];
+      picker.value = "";
+      if (file) update(file);
+    };
+    if (leaveSignature && leaveSignature.signer === signer) await update(leaveSignature.file);
+    else if (location.protocol === "file:") await update();
+    else label.textContent = machineText("Chọn Signature.png một lần cho phiên này.", "Choose Signature.png once per session.");
+  }
   close.onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
   frame.onload = async () => {
@@ -61,11 +131,15 @@ function previewLeave(id) {
         text.setAttribute("lengthAdjust", "spacingAndGlyphs");
       }
     }
+    if (canSign(leave)) await setupSignature();
     print.disabled = false;
   };
   print.onclick = () => {
+    if (busy) return;
     const latest = leaveRequests.find(item => item.id === id);
-    if (!canEditLeave(latest) || JSON.stringify(leavePrintFields(latest)) !== snapshot) {
+    const signed = frame.contentDocument.querySelector(".approval-signature");
+    if (!canEditLeave(latest) || JSON.stringify(leavePrintFields(latest)) !== snapshot ||
+        (signed && (!canSign(latest) || currentUser.id !== signer))) {
       dialog.close();
       alert(machineText("Đơn đã thay đổi. Vui lòng mở lại.", "Request changed. Please reopen it."));
       return;
