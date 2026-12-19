@@ -1,9 +1,9 @@
-<!doctype html>
+const LEAVE_FORM_HTML = `<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <title>BM-NS-DX-001_V4 - Đơn xin nghỉ phép</title>
-  <link rel="stylesheet" href="leave-form.css">
+  <link rel="stylesheet" href="templates/leave-form.css">
 </head>
 <body>
 <main id="leave-form">
@@ -53,4 +53,4 @@
   </footer>
 </main>
 </body>
-</html>
+</html>`;

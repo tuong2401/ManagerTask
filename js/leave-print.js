@@ -2,7 +2,11 @@ function leavePrintFields(leave) {
   const details = leave.formDetails || {};
   const employee = employeeById(leave.employeeId);
   const fields = {
-    ...details,
+    team: details.team,
+    leaveType: details.leaveType,
+    dayCount: details.dayCount,
+    fromTime: details.fromTime,
+    toTime: details.toTime,
     employeeName: details.employeeName || employee?.name,
     employeeCode: details.employeeCode || employee?.code,
     departmentName: details.departmentName || departmentById(leave.departmentId)?.name,
@@ -21,8 +25,8 @@ function leavePrintFields(leave) {
 function previewLeave(id) {
   const leave = leaveRequests.find(item => item.id === id);
   if (!canEditLeave(leave)) return;
-  const snapshot = JSON.stringify(leave);
   const fields = leavePrintFields(leave);
+  const snapshot = JSON.stringify(fields);
   const dialog = document.createElement("dialog");
   dialog.className = "leave-preview";
   dialog.setAttribute("aria-labelledby", "leave-preview-title");
@@ -52,14 +56,15 @@ function previewLeave(id) {
   };
   print.onclick = () => {
     const latest = leaveRequests.find(item => item.id === id);
-    if (!canEditLeave(latest) || JSON.stringify(latest) !== snapshot) {
+    if (!canEditLeave(latest) || JSON.stringify(leavePrintFields(latest)) !== snapshot) {
       dialog.close();
       alert(machineText("Đơn đã thay đổi. Vui lòng mở lại.", "Request changed. Please reopen it."));
       return;
     }
     frame.contentWindow.print();
   };
-  frame.src = "templates/leave-form.html";
+  // srcdoc inherits the parent origin even when index.html runs from file://.
+  frame.srcdoc = LEAVE_FORM_HTML;
   document.body.append(dialog);
   dialog.showModal();
 }
