@@ -300,7 +300,7 @@ function renderDeptEmployeesTab(dept) {
             · ${escapeHtml(l.formDetails.dayCount)} ${machineText("ngày", "days")}</div>` : ""}
         </div>
         <div class="leave-actions">
-          ${canEditLeave(l) ? `<button type="button" data-leave="${escapeAttr(l.id)}" onclick="printLeave(this.dataset.leave)">${machineText("In", "Print")}</button>` : ""}
+          ${canEditLeave(l) ? `<button type="button" data-leave="${escapeAttr(l.id)}" onclick="previewLeave(this.dataset.leave)">${machineText("Xem đơn", "Preview")}</button>` : ""}
           ${canEditLeave(l) ? `<button type="button" data-leave="${escapeAttr(l.id)}" onclick="openLeaveForm(this.dataset.leave)">${machineText("Sửa đơn", "Edit request")}</button>` : ""}
           ${
             canApproveThis
