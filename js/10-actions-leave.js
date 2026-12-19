@@ -38,23 +38,6 @@ function leaveToday() {
   return `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
 }
 
-function sendLeaveToExcel(id) {
-  const leave = leaveRequests.find((item) => item.id === id);
-  if (!leave?.formDetails || (!hasPermission("leave:approve", leave.departmentId) && currentUser?.id !== leave.employeeId)) return;
-  if (leave.status === "approved" && !hasPermission("leave:approve", leave.departmentId)) return;
-  const payload = { id: leave.id, status: leave.status, fromDate: leave.fromDate, toDate: leave.toDate,
-    reason: leave.reason, approvedDate: leave.approvedDate || "", ...leave.formDetails };
-  const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload))))
-    .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-  window.location.assign("managertask-leave://save/" + encoded);
-}
-
-function printLeave(id) {
-  const leave = leaveRequests.find((item) => item.id === id);
-  if (!canEditLeave(leave)) return;
-  window.location.assign("managertask-leave://print/" + encodeURIComponent(leave.id));
-}
-
 async function addLeave() {
   if (savingLeaveForm || !hasPermission("leave:create")) return;
   const previous = editingLeaveId ? leaveRequests.find((leave) => leave.id === editingLeaveId) : null;
@@ -126,7 +109,6 @@ async function addLeave() {
     return;
   }
   closeLeaveForm();
-  if (saved) sendLeaveToExcel(leave.id);
 }
 async function setLeaveStatus(id, status) {
   const l = leaveRequests.find((x) => x.id === id);
@@ -154,7 +136,7 @@ async function setLeaveStatus(id, status) {
   if (status === "approved") l.approvedDate = leaveToday();
   else delete l.approvedDate;
   render();
-  if (await saveData() && l.formDetails) sendLeaveToExcel(l.id);
+  await saveData();
 }
 
 function canDeleteLeave(leave) {
@@ -171,8 +153,8 @@ async function deleteLeave(id) {
   const name = employeeById(leave.employeeId)?.name || leave.formDetails?.employeeName || t("deleted_user");
   const period = fmtDate(leave.fromDate) + " – " + fmtDate(leave.toDate);
   if (!confirm(machineText(
-    `Xóa đơn nghỉ phép của ${name} (${period}) khỏi ManagerTask? Sheet Excel vẫn được lưu.`,
-    `Delete the leave request for ${name} (${period}) from ManagerTask? The Excel sheet will be kept.`,
+    `Xóa đơn nghỉ phép của ${name} (${period}) khỏi ManagerTask?`,
+    `Delete the leave request for ${name} (${period}) from ManagerTask?`,
   ))) return;
 
   leaveRequests.splice(index, 1);
