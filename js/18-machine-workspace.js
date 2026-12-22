@@ -203,6 +203,7 @@ async function saveWorkspaceMachine(event) {
     projectCode: fields.get("projectCode").trim(),
     customer: fields.get("customer").trim(),
     orderReceivedDate: fields.get("orderReceivedDate"),
+    machineTestDate: fields.get("machineTestDate"),
     deliveryDate: fields.get("deliveryDate"),
   };
   if (machine) {
@@ -382,6 +383,7 @@ function renderWorkspaceMachineForm(machine) {
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
+        <label>${machineText("Ngày test máy", "Machine test date")}<input name="machineTestDate" type="date" value="${escapeAttr(machine?.machineTestDate || "")}"></label>
         <label>${machineText("Ngày giao hàng", "Delivery date")}<input name="deliveryDate" type="date" value="${escapeAttr(machine?.deliveryDate || "")}"></label>
         <div class="machine-options">
           <span>Option</span>
