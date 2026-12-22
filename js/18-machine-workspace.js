@@ -197,7 +197,8 @@ async function saveWorkspaceMachine(event) {
     name,
     quantity,
     options: [...new Set(fields.getAll("machineOption").map((value) => value.trim()).filter(Boolean))],
-    po: fields.get("po").trim(),
+    faCode: fields.get("faCode").trim(),
+    ftCode: fields.get("ftCode").trim(),
     projectCode: fields.get("projectCode").trim(),
     customer: fields.get("customer").trim(),
     orderReceivedDate: fields.get("orderReceivedDate"),
@@ -291,7 +292,10 @@ function renderMachineIdentity(machine, progress, showDelivery = true) {
       ${renderMachineScheduleBadge(progress.status)}
     </div>
     <div class="machine-meta">
-      ${machineText("Mã đơn hàng", "Order number")}: ${escapeHtml(machine.po || "—")} ·
+      ${machineText("Mã FA", "FA code")}: ${escapeHtml(machine.faCode || "—")} ·
+      ${machineText("Mã FT", "FT code")}: ${escapeHtml(machine.ftCode || "—")}
+    </div>
+    <div class="machine-meta">
       ${machineText("Khách hàng", "Customer")}: ${escapeHtml(machine.customer || "—")}
     </div>
     <div class="machine-meta">
@@ -340,7 +344,8 @@ function renderWorkspaceMachineForm(machine) {
       <div class="machine-fields">
         <label>${machineText("Tên máy", "Machine name")}<input name="name" required value="${escapeAttr(machine?.name || "")}"></label>
         <label>${machineText("Mã dự án", "Project code")}<input name="projectCode" value="${escapeAttr(machine?.projectCode || "")}"></label>
-        <label>${machineText("Mã đơn hàng", "Order number")}<input name="po" value="${escapeAttr(machine?.po || "")}"></label>
+        <label>${machineText("Mã FA", "FA code")}<input name="faCode" value="${escapeAttr(machine?.faCode || "")}"></label>
+        <label>${machineText("Mã FT", "FT code")}<input name="ftCode" value="${escapeAttr(machine?.ftCode || "")}"></label>
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>

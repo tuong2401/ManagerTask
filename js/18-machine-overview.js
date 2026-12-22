@@ -46,7 +46,8 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     [machineText("Mã dự án", "Project code"), machine.projectCode],
     [machineText("Tên dự án", "Project name"), machine.name],
     [machineText("Khách hàng", "Customer"), machine.customer],
-    [machineText("Mã đơn hàng", "Order number"), machine.po],
+    [machineText("Mã FA", "FA code"), machine.faCode],
+    [machineText("Mã FT", "FT code"), machine.ftCode],
     [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
     ["Option", machineOptions(machine).join(", ")],
   ];

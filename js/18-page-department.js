@@ -74,6 +74,7 @@ function historyFieldLabel(field) {
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
     orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã đơn hàng", "Order number"],
+    faCode: ["Mã FA", "FA code"], ftCode: ["Mã FT", "FT code"],
     role: ["Chức vụ", "Role"], password: ["Mật khẩu", "Password"], code: ["MSNV", "Employee ID"],
     fromDate: ["Nghỉ từ", "From"], toDate: ["Nghỉ đến", "To"], reason: ["Lý do", "Reason"],
     formDetails: ["Đơn nghỉ", "Leave"], dayCount: ["Số ngày", "Days"], team: ["Tổ", "Team"],
