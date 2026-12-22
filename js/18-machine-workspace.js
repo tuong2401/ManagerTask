@@ -197,8 +197,7 @@ async function saveWorkspaceMachine(event) {
     name,
     quantity,
     options: [...new Set(fields.getAll("machineOption").map((value) => value.trim()).filter(Boolean))],
-    faCode: fields.get("faCode").trim(),
-    ftCode: fields.get("ftCode").trim(),
+    po: fields.get("po").trim(),
     projectCode: fields.get("projectCode").trim(),
     customer: fields.get("customer").trim(),
     orderReceivedDate: fields.get("orderReceivedDate"),
@@ -207,6 +206,8 @@ async function saveWorkspaceMachine(event) {
   if (machine) {
     Object.assign(machine, details);
     delete machine.hasConveyor;
+    delete machine.faCode;
+    delete machine.ftCode;
   }
   else {
     const newMachine = { id: uid("m"), departmentId: dept.id, completed: false, ...details };
@@ -285,6 +286,11 @@ function machineOptions(machine) {
   return machine?.hasConveyor ? ["Băng tải"] : [];
 }
 
+// Mã FA lưu ở trường po, mã FT lưu ở trường projectCode.
+// faCode/ftCode chỉ có ở máy đã lưu bằng phiên bản trước; lần lưu kế tiếp sẽ gộp về hai trường trên.
+function machineFaCode(machine) { return machine?.faCode || machine?.po || ""; }
+function machineFtCode(machine) { return machine?.ftCode || machine?.projectCode || ""; }
+
 function renderMachineIdentity(machine, progress, showDelivery = true) {
   return `
     <div class="machine-head">
@@ -292,8 +298,8 @@ function renderMachineIdentity(machine, progress, showDelivery = true) {
       ${renderMachineScheduleBadge(progress.status)}
     </div>
     <div class="machine-meta">
-      ${machineText("Mã FA", "FA code")}: ${escapeHtml(machine.faCode || "—")} ·
-      ${machineText("Mã FT", "FT code")}: ${escapeHtml(machine.ftCode || "—")}
+      ${machineText("Mã FA", "FA code")}: ${escapeHtml(machineFaCode(machine) || "—")} ·
+      ${machineText("Mã FT", "FT code")}: ${escapeHtml(machineFtCode(machine) || "—")}
     </div>
     <div class="machine-meta">
       ${machineText("Khách hàng", "Customer")}: ${escapeHtml(machine.customer || "—")}
@@ -343,9 +349,8 @@ function renderWorkspaceMachineForm(machine) {
     <form class="task-form machine-work-form" onsubmit="saveWorkspaceMachine(event)">
       <div class="machine-fields">
         <label>${machineText("Tên máy", "Machine name")}<input name="name" required value="${escapeAttr(machine?.name || "")}"></label>
-        <label>${machineText("Mã dự án", "Project code")}<input name="projectCode" value="${escapeAttr(machine?.projectCode || "")}"></label>
-        <label>${machineText("Mã FA", "FA code")}<input name="faCode" value="${escapeAttr(machine?.faCode || "")}"></label>
-        <label>${machineText("Mã FT", "FT code")}<input name="ftCode" value="${escapeAttr(machine?.ftCode || "")}"></label>
+        <label>${machineText("Mã FT", "FT code")}<input name="projectCode" value="${escapeAttr(machineFtCode(machine))}"></label>
+        <label>${machineText("Mã FA", "FA code")}<input name="po" value="${escapeAttr(machineFaCode(machine))}"></label>
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
