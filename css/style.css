@@ -699,7 +699,23 @@
 }
 
 .machine-task-rows .machine-progress-cell {
+  width: 12%;
+}
+
+.machine-task-rows .machine-notes-cell {
   width: 24%;
+}
+
+.machine-task-rows .machine-notes-cell textarea {
+  display: block;
+  width: 100%;
+  min-width: 180px;
+  min-height: 36px;
+  max-height: 160px;
+  box-sizing: border-box;
+  resize: vertical;
+  field-sizing: content;
+  line-height: 1.4;
 }
 
 .machine-task-rows select,

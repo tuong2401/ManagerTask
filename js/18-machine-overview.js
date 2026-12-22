@@ -43,11 +43,11 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const overall = machineDeliveryProgress(machine, tasks);
   const start = tasks.map(task => task.startDate).filter(Boolean).sort()[0];
   const info = [
-    [machineText("Mã FT", "FT code"), machineFtCode(machine)],
+    [machineText("Mã quản lý Tazmo", "Tazmo management code"), machineFtCode(machine)],
     [machineText("Tên dự án", "Project name"), machine.name],
     [machineText("Tên nhóm", "Group name"), machine.groupName],
     [machineText("Khách hàng", "Customer"), machine.customer],
-    [machineText("Mã FA", "FA code"), machineFaCode(machine)],
+    [machineText("Mã quản lý Facility", "Facility management code"), machineFaCode(machine)],
     [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
     ["Option", machineOptions(machine).join(", ")],
   ];

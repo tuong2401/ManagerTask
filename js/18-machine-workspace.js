@@ -291,7 +291,7 @@ function machineOptions(machine) {
   return machine?.hasConveyor ? ["Băng tải"] : [];
 }
 
-// Mã FA lưu ở trường po, mã FT lưu ở trường projectCode.
+// Mã quản lý của Facility lưu ở trường po, mã quản lý của Tazmo lưu ở trường projectCode.
 // faCode/ftCode chỉ có ở máy đã lưu bằng phiên bản trước; lần lưu kế tiếp sẽ gộp về hai trường trên.
 function machineFaCode(machine) { return machine?.faCode || machine?.po || ""; }
 function machineFtCode(machine) { return machine?.ftCode || machine?.projectCode || ""; }
@@ -322,8 +322,10 @@ function renderMachineIdentity(machine, progress, showDelivery = true) {
       ${renderMachineScheduleBadge(progress.status)}
     </div>
     <div class="machine-meta">
-      ${machineText("Mã FA", "FA code")}: ${escapeHtml(machineFaCode(machine) || "—")} ·
-      ${machineText("Mã FT", "FT code")}: ${escapeHtml(machineFtCode(machine) || "—")}
+      ${machineText("Mã quản lý Facility", "Facility management code")}: ${escapeHtml(machineFaCode(machine) || "—")}
+    </div>
+    <div class="machine-meta">
+      ${machineText("Mã quản lý Tazmo", "Tazmo management code")}: ${escapeHtml(machineFtCode(machine) || "—")}
     </div>
     <div class="machine-meta">
       ${machineText("Khách hàng", "Customer")}: ${escapeHtml(machine.customer || "—")}
@@ -378,8 +380,8 @@ function renderWorkspaceMachineForm(machine) {
           <datalist id="machine-group-suggestions">
             ${groupNames.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("")}
           </datalist></label>
-        <label>${machineText("Mã FT", "FT code")}<input name="projectCode" value="${escapeAttr(machineFtCode(machine))}"></label>
-        <label>${machineText("Mã FA", "FA code")}<input name="po" value="${escapeAttr(machineFaCode(machine))}"></label>
+        <label>${machineText("Mã quản lý Tazmo", "Tazmo management code")}<input name="projectCode" value="${escapeAttr(machineFtCode(machine))}"></label>
+        <label>${machineText("Mã quản lý Facility", "Facility management code")}<input name="po" value="${escapeAttr(machineFaCode(machine))}"></label>
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
@@ -538,6 +540,7 @@ function renderMachineTaskRows(items, group) {
   const showProgress = MACHINE_PROGRESS_GROUPS.includes(group);
   const columns = ["col_task", "col_pic", "excel_col_start", "col_deadline", "col_status"];
   if (showProgress) columns.push("col_progress");
+  columns.push("col_notes");
   const members = deptEmployees(activeDeptId);
   return `<div class="table-wrap"><table class="machine-task-rows">
     <thead><tr>${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
@@ -567,6 +570,9 @@ function renderMachineTaskRows(items, group) {
         ${overdue ? `<span class="machine-meta machine-late">${t("overdue")}</span>` : ""}
       </td>
       ${showProgress ? `<td class="machine-progress-cell">${renderTaskProgressInput(task)}</td>` : ""}
+      <td class="machine-notes-cell"><textarea rows="1" aria-label="${t("col_notes")}" placeholder="${t("notes_placeholder")}"
+        ${canEditTaskNotes(task) ? "" : "disabled"}
+        onchange="updateField(this.closest('tr').dataset.task,'notes',this.value)">${escapeHtml(task.notes || "")}</textarea></td>
     </tr>`;
   }).join("")}</tbody></table></div>`;
 }
