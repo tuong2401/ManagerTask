@@ -70,7 +70,7 @@ function historyFieldLabel(field) {
     status: ["Trạng thái", "Status"], priority: ["Ưu tiên", "Priority"], notes: ["Ghi chú", "Notes"],
     startDate: ["Ngày bắt đầu", "Start date"], endDate: ["Ngày kết thúc", "End date"],
     deadline: ["Deadline", "Deadline"], assigneeId: ["PIC", "PIC"], machineId: ["Máy", "Machine"],
-    machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"],
+    machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"], groupName: ["Tên nhóm", "Group name"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
     orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã FA", "FA code"], projectCode: ["Mã FT", "FT code"],
