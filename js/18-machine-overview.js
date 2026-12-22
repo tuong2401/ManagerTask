@@ -54,7 +54,8 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const milestones = [
     [machineText("Nhận đơn hàng", "Order received"), machine.orderReceivedDate],
     [machineText("Bắt đầu", "Start"), start],
-    [t("col_deadline"), machine.deliveryDate],
+    [machineText("Test Máy", "Machine test"), machine.machineTestDate],
+    [machineText("Ngày Xuất Hàng", "Shipping date"), machine.deliveryDate],
   ];
   const open = tasks.filter(task => !isTaskFinished(task));
   const upcoming = open.filter(task => taskDueDate(task) && !isOverdue(task))
