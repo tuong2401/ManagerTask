@@ -45,6 +45,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const info = [
     [machineText("Mã FT", "FT code"), machineFtCode(machine)],
     [machineText("Tên dự án", "Project name"), machine.name],
+    [machineText("Tên nhóm", "Group name"), machine.groupName],
     [machineText("Khách hàng", "Customer"), machine.customer],
     [machineText("Mã FA", "FA code"), machineFaCode(machine)],
     [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
