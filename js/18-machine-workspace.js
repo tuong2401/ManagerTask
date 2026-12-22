@@ -37,6 +37,7 @@ let selectedMachineGroup = "";
 let editingMachine = false;
 let editingMachineSpecId = null;
 let machineTaskDraft = null;
+const collapsedMachineGroups = new Set();
 
 function machineText(vi, en) {
   return currentLang === "en" ? en : vi;
@@ -185,6 +186,7 @@ async function saveWorkspaceMachine(event) {
   const fields = new FormData(event.currentTarget);
   const name = fields.get("name").trim();
   const quantity = Number(fields.get("quantity"));
+  const groupName = fields.get("groupName").trim();
   if (!name) {
     event.currentTarget.querySelector(".form-error").textContent = machineText("Vui lòng nhập tên máy.", "Enter a machine name.");
     return;
@@ -205,12 +207,14 @@ async function saveWorkspaceMachine(event) {
   };
   if (machine) {
     Object.assign(machine, details);
+    if (groupName) machine.groupName = groupName;
+    else delete machine.groupName;
     delete machine.hasConveyor;
     delete machine.faCode;
     delete machine.ftCode;
   }
   else {
-    const newMachine = { id: uid("m"), departmentId: dept.id, completed: false, ...details };
+    const newMachine = { id: uid("m"), departmentId: dept.id, completed: false, ...details, ...(groupName && { groupName }) };
     machines.push(newMachine);
     addMachineDrawingDefaults(newMachine);
   }
@@ -291,6 +295,25 @@ function machineOptions(machine) {
 function machineFaCode(machine) { return machine?.faCode || machine?.po || ""; }
 function machineFtCode(machine) { return machine?.ftCode || machine?.projectCode || ""; }
 
+// Gom máy theo tên nhóm đã nhập, không phân biệt chữ hoa/thường.
+// Máy chưa có tên nhóm nằm ở nhóm cuối, có key và name rỗng.
+function groupMachines(list) {
+  const groups = new Map();
+  for (const machine of list) {
+    const name = machine.groupName || "";
+    const key = name.normalize("NFKC").toLowerCase();
+    if (!groups.has(key)) groups.set(key, { key, name, items: [] });
+    groups.get(key).items.push(machine);
+  }
+  return [...groups.values()].sort((a, b) => Number(!a.key) - Number(!b.key));
+}
+
+function toggleMachineListGroup(key) {
+  // Khi đang tìm kiếm, các nhóm luôn mở nên không ghi nhớ thao tác thu gọn.
+  if (normalizeMachineSearch(machineSearchQuery)) return;
+  if (!collapsedMachineGroups.delete(key)) collapsedMachineGroups.add(key);
+}
+
 function renderMachineIdentity(machine, progress, showDelivery = true) {
   return `
     <div class="machine-head">
@@ -345,10 +368,15 @@ function addMachineOptionRow(button) {
 function renderWorkspaceMachineForm(machine) {
   const options = machineOptions(machine);
   const suggestions = new Set(["Băng tải", ...deptMachines(activeDeptId).flatMap(machineOptions)]);
+  const groupNames = groupMachines(deptMachines(activeDeptId)).map((group) => group.name).filter(Boolean);
   return `
     <form class="task-form machine-work-form" onsubmit="saveWorkspaceMachine(event)">
       <div class="machine-fields">
         <label>${machineText("Tên máy", "Machine name")}<input name="name" required value="${escapeAttr(machine?.name || "")}"></label>
+        <label>${machineText("Tên nhóm", "Group name")}<input name="groupName" list="machine-group-suggestions" value="${escapeAttr(machine?.groupName || "")}">
+          <datalist id="machine-group-suggestions">
+            ${groupNames.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("")}
+          </datalist></label>
         <label>${machineText("Mã FT", "FT code")}<input name="projectCode" value="${escapeAttr(machineFtCode(machine))}"></label>
         <label>${machineText("Mã FA", "FA code")}<input name="po" value="${escapeAttr(machineFaCode(machine))}"></label>
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
@@ -659,6 +687,10 @@ function searchWorkspaceMachines(value) {
     card.hidden = !matches;
     if (matches) hasMatch = true;
   }
+  for (const group of results.querySelectorAll(".machine-list-group")) {
+    group.hidden = !group.querySelector("[data-search-name]:not([hidden])");
+    group.open = Boolean(query) || !collapsedMachineGroups.has(group.dataset.group);
+  }
   results.querySelector(".machine-search-empty").hidden = !query || hasMatch;
 }
 
@@ -685,6 +717,45 @@ function renderMachineJournal(items) {
   </section>`;
 }
 
+function renderMachineListCard(dept, item, progress, query) {
+  const searchName = normalizeMachineSearch(item.name || "");
+  return `<div class="machine-card machine-entry" data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}>
+    <button type="button" class="machine-list-card machine-entry-open" data-machine="${escapeAttr(item.id)}"
+      onclick="selectWorkspaceMachine(this.dataset.machine)">
+      ${renderMachineIdentity(item, progress, false)}
+      ${renderMachineProgress(progress)}
+    </button>
+    <div class="machine-entry-footer">
+      <strong class="machine-delivery-date">${t("machine_delivery_date", { date: fmtDate(item.deliveryDate) })}</strong>
+      ${hasPermission("machine:toggle", dept.id) ? `<button type="button" class="machine-late" data-machine="${escapeAttr(item.id)}"
+        onclick="deleteWorkspaceMachine(this.dataset.machine)">${machineText("Xóa", "Delete")}</button>` : ""}
+    </div>
+  </div>`;
+}
+
+function renderMachineList(dept, list, query) {
+  const deptItems = deptTasks(dept.id);
+  const progress = new Map(list.map((item) =>
+    [item.id, machineDeliveryProgress(item, deptItems.filter((task) => task.machineId === item.id))]));
+  const grid = (items) => `<div class="machine-grid">${items.map((item) =>
+    renderMachineListCard(dept, item, progress.get(item.id), query)).join("")}</div>`;
+  const groups = groupMachines(list);
+  if (!groups.some((group) => group.key)) return grid(list);
+  return groups.map((group) => {
+    const late = group.items.filter((item) => progress.get(item.id).status === "late").length;
+    const visible = group.items.some((item) => normalizeMachineSearch(item.name || "").includes(query));
+    return `<details class="machine-list-group" data-group="${escapeAttr(group.key)}"
+      ${query || !collapsedMachineGroups.has(group.key) ? "open" : ""} ${visible ? "" : "hidden"}>
+      <summary onclick="toggleMachineListGroup(this.parentElement.dataset.group)">
+        <strong>${escapeHtml(group.name || machineText("Chưa có nhóm", "Ungrouped"))}</strong>
+        <span>${group.items.length} ${machineText("máy", group.items.length === 1 ? "machine" : "machines")}</span>
+        ${late ? `<span class="machine-late">${late} ${machineText("trễ tiến độ", "behind schedule")}</span>` : ""}
+      </summary>
+      ${grid(group.items)}
+    </details>`;
+  }).join("");
+}
+
 function renderMachineWorkspace(dept) {
   const list = deptMachines(dept.id);
   const machine = list.find((item) => item.id === selectedMachineId);
@@ -701,22 +772,7 @@ function renderMachineWorkspace(dept) {
       </div>
       <div id="machine-search-results" tabindex="0" aria-label="${t("tab_machines_tech")}" data-editing="${editingMachine}">
       ${editingMachine && hasPermission("machine:add", dept.id) ? renderWorkspaceMachineForm(null) : ""}
-      <div class="machine-grid">${list.map((item) => {
-        const searchName = normalizeMachineSearch(item.name || "");
-        const progress = machineDeliveryProgress(item, deptTasks(dept.id).filter((task) => task.machineId === item.id));
-        return `<div class="machine-card machine-entry" data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}>
-          <button type="button" class="machine-list-card machine-entry-open" data-machine="${escapeAttr(item.id)}"
-            onclick="selectWorkspaceMachine(this.dataset.machine)">
-            ${renderMachineIdentity(item, progress, false)}
-            ${renderMachineProgress(progress)}
-          </button>
-          <div class="machine-entry-footer">
-            <strong class="machine-delivery-date">${t("machine_delivery_date", { date: fmtDate(item.deliveryDate) })}</strong>
-            ${hasPermission("machine:toggle", dept.id) ? `<button type="button" class="machine-late" data-machine="${escapeAttr(item.id)}"
-              onclick="deleteWorkspaceMachine(this.dataset.machine)">${machineText("Xóa", "Delete")}</button>` : ""}
-          </div>
-        </div>`;
-      }).join("")}</div>
+      ${renderMachineList(dept, list, query)}
       <div class="empty-table machine-search-empty" role="status" ${!list.length || !query || list.some((item) => normalizeMachineSearch(item.name || "").includes(query)) ? "hidden" : ""}>
         ${machineText("Không tìm thấy máy phù hợp.", "No matching machines.")}
       </div>

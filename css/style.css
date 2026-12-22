@@ -537,6 +537,42 @@
   display: none;
 }
 
+.machine-list-group {
+  margin-bottom: 18px;
+}
+
+.machine-list-group > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #d4f1ec;
+  color: #03574f;
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.machine-list-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.machine-list-group > summary::before {
+  content: "▸";
+}
+
+.machine-list-group[open] > summary::before {
+  content: "▾";
+}
+
+.machine-list-group > summary strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
 .machine-entry-open {
   display: block;
   width: 100%;
