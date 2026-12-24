@@ -94,6 +94,7 @@ async function addLeave() {
     return;
   }
   delete leave.approvedDate;
+  delete leave.signatureId;
   if (previous) leaveRequests = leaveRequests.map((item) => item.id === leave.id ? leave : item);
   else leaveRequests.push(leave);
 
@@ -110,33 +111,73 @@ async function addLeave() {
   }
   closeLeaveForm();
 }
-async function setLeaveStatus(id, status) {
-  const l = leaveRequests.find((x) => x.id === id);
-  if (!l || !["approved", "rejected", "pending", "pending_director"].includes(status)) return;
-  if (!hasPermission('leave:approve', l.departmentId)) {
-    alert(t("err_perm_approve_leave"));
-    return;
-  }
+function leaveStatusError(l, status) {
+  if (!hasPermission('leave:approve', l.departmentId)) return t("err_perm_approve_leave");
 
   // Không được tự duyệt đơn của mình
-  if (l.employeeId === currentUser.id) {
-    alert(t("err_perm_self_approve"));
-    return;
-  }
+  if (l.employeeId === currentUser.id) return t("err_perm_self_approve");
 
   // Đơn "Chờ GĐ duyệt" chỉ admin/director mới được xử lý
   const isDirectorOnly = l.status === "pending_director" || status === "pending_director";
   const isHighRole = currentUser.accessLevel === 'admin' || currentUser.accessLevel === 'director';
-  if (isDirectorOnly && !isHighRole) {
-    alert(t("err_perm_director_only"));
+  return isDirectorOnly && !isHighRole ? t("err_perm_director_only") : "";
+}
+
+async function setLeaveStatus(id, status) {
+  const l = leaveRequests.find((x) => x.id === id);
+  if (!l || !["approved", "rejected", "pending", "pending_director"].includes(status)) return;
+  const error = leaveStatusError(l, status);
+  if (error) {
+    alert(error);
+    return;
+  }
+  if (status === "approved") {
+    render(); // Keep showing the saved status until a signature is chosen.
+    await approveLeaveWithSignature(id);
     return;
   }
 
   l.status = status;
-  if (status === "approved") l.approvedDate = leaveToday();
-  else delete l.approvedDate;
+  delete l.approvedDate;
+  delete l.signatureId;
   render();
   await saveData();
+}
+
+// Also used to add a signature to a request approved before signatures were saved.
+async function approveLeaveWithSignature(id) {
+  const before = historyComparable(leaveRequests.find((x) => x.id === id));
+  const image = await chooseLeaveSignature();
+  if (!image) return false;
+  // Shared data may have been refreshed while the dialog was open.
+  const l = leaveRequests.find((x) => x.id === id);
+  if (!l || historyComparable(l) !== before) {
+    alert(machineText("Đơn đã thay đổi. Vui lòng xem và duyệt lại.", "Request changed. Please review it again."));
+    return false;
+  }
+  const error = leaveStatusError(l, "approved");
+  if (error) {
+    alert(error);
+    return false;
+  }
+
+  let signature = leaveSignatures.find((item) => item.image === image);
+  if (!signature) {
+    signature = { id: uid("s"), image };
+    leaveSignatures = [...leaveSignatures, signature];
+  }
+  const signed = { ...l, status: "approved", signatureId: signature.id,
+    approvedDate: l.status === "approved" && l.approvedDate ? l.approvedDate : leaveToday() };
+  leaveRequests = leaveRequests.map((item) => item.id === id ? signed : item);
+  render();
+  const saved = await saveData();
+  if (IS_CONFIGURED && !saved) {
+    leaveRequests = leaveRequests.map((item) => item === signed ? l : item);
+    render();
+    alert(machineText("Chưa lưu được chữ ký. Vui lòng thử lại.", "Could not save the signature. Try again."));
+    return false;
+  }
+  return true;
 }
 
 function canDeleteLeave(leave) {

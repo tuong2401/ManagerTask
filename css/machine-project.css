@@ -6,6 +6,26 @@
   flex: 1 1 800px;
   justify-content: space-between;
 }
+/* Giai đoạn báo giá chỉ có vài tab nên xếp sát nhau thay vì giãn hết chiều ngang. */
+.machine-detail-header .machine-quote-tabs {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+}
+.machine-demo-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  background: var(--amber-soft);
+  color: #7a4a06;
+  font-size: 13px;
+  font-weight: 600;
+}
+.machine-demo-warning.due { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.machine-demo-warning .ic { flex-shrink: 0; }
 .machine-task-heading {
   align-items: center;
   flex-wrap: wrap;

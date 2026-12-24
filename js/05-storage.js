@@ -5,6 +5,9 @@
 
 /* ===================== STORAGE (Firebase Firestore) ===================== */
 let changeHistory = [];
+// Approval signatures: [{ id, image }], image = small data URL. Requests point to one by
+// signatureId, so an image used on many requests is stored once.
+let leaveSignatures = [];
 let demoHistoryBaseline;
 let clearingChangeHistory = false;
 
@@ -43,7 +46,7 @@ function historyFields(before, after, path = "") {
     const newValue = after[key];
     if (historyComparable(oldValue) === historyComparable(newValue)) continue;
     const field = path + key;
-    if (/password|secret|token|^pin$|^reason$|^employeeCode$|^code$/i.test(key)) {
+    if (/password|secret|token|^pin$|^reason$|^signatureId$|^employeeCode$|^code$/i.test(key)) {
       details.push({ field, hidden: true });
     } else if (key === "specs" && (Array.isArray(oldValue) || Array.isArray(newValue))) {
       const previous = new Map((oldValue || []).map((spec) => [spec.id, spec]));
@@ -132,6 +135,7 @@ function initStorage() {
         leaveRequests = data.leaveRequests || [];
         machines = data.machines || [];
         changeHistory = data.changeHistory || [];
+        leaveSignatures = data.leaveSignatures || [];
         const dept = electricalDepartment();
         if (dept && !data.electricalRosterApplied) applyElectricalRoster(dept);
         else if (dept && data.electricalRosterApplied === true) {
@@ -141,6 +145,7 @@ function initStorage() {
         }
       } else {
         changeHistory = [];
+        leaveSignatures = [];
         departments = seedDepartments.slice();
         employees = seedEmployees.slice();
         tasks = seedTasks.slice();
@@ -161,6 +166,8 @@ function initStorage() {
 }
 async function saveData() {
   const data = structuredClone(currentStorageData());
+  const usedSignatures = new Set(data.leaveRequests.map((leave) => leave.signatureId));
+  const signatures = leaveSignatures.filter((signature) => usedSignatures.has(signature.id));
   const createdAt = new Date();
   const actor = LOGIN_ENABLED ? currentUser?.name || "" : "";
   if (!IS_CONFIGURED) {
@@ -182,12 +189,12 @@ async function saveData() {
       const changes = collectChanges(previous, data);
       if (changes.length) {
         transaction.set(docRef, {
-          ...data, electricalRosterApplied: 2,
+          ...data, leaveSignatures: signatures, electricalRosterApplied: 2,
           changeHistory: [...(previous.changeHistory || []), { actor, changes, createdAt: +createdAt }],
         }, { merge: true });
       } else if (previous.electricalRosterApplied !== 2 || Object.keys(data).some((key) => historyComparable(previous[key]) !== historyComparable(data[key]))) {
         // Reordering rows changes the saved list without editing individual fields.
-        transaction.set(docRef, { ...data, electricalRosterApplied: 2 }, { merge: true });
+        transaction.set(docRef, { ...data, leaveSignatures: signatures, electricalRosterApplied: 2 }, { merge: true });
       }
     });
     lastSync = new Date();

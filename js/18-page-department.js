@@ -71,12 +71,16 @@ function historyFieldLabel(field) {
     startDate: ["Ngày bắt đầu", "Start date"], endDate: ["Ngày kết thúc", "End date"],
     deadline: ["Deadline", "Deadline"], assigneeId: ["PIC", "PIC"], machineId: ["Máy", "Machine"],
     machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"], groupName: ["Tên nhóm", "Group name"],
-    machineTestDate: ["Ngày test máy", "Machine test date"],
+    machineTestDate: ["Ngày Tachiai", "Tachiai date"], defaultTasksCreated: ["Tạo công việc có sẵn", "Default tasks added"],
+    testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"],
+    mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
+    quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
     orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Facility", "Facility management code"], projectCode: ["Mã quản lý Tazmo", "Tazmo management code"],
     faCode: ["Mã quản lý Facility", "Facility management code"], ftCode: ["Mã quản lý Tazmo", "Tazmo management code"],
     role: ["Chức vụ", "Role"], password: ["Mật khẩu", "Password"], code: ["MSNV", "Employee ID"],
+    signatureId: ["Chữ ký", "Signature"],
     fromDate: ["Nghỉ từ", "From"], toDate: ["Nghỉ đến", "To"], reason: ["Lý do", "Reason"],
     formDetails: ["Đơn nghỉ", "Leave"], dayCount: ["Số ngày", "Days"], team: ["Tổ", "Team"],
     fromTime: ["Từ giờ", "Start time"], toTime: ["Đến giờ", "End time"],
@@ -135,10 +139,11 @@ function openHistoryTarget(row) {
     const task = taskById(id);
     if (task?.departmentId !== activeDeptId) return;
     let target;
-    if (task.machineId && machineById(task.machineId)?.departmentId === activeDeptId) {
+    const machine = machineById(task.machineId);
+    if (machine?.departmentId === activeDeptId && isMachineStageTask(machine, task)) {
       deptTab = "machines";
       selectWorkspaceMachine(task.machineId);
-      const group = MACHINE_TASK_GROUPS.includes(task.machineGroup) ? task.machineGroup : "other";
+      const group = machineTaskGroups(machine).includes(task.machineGroup) ? task.machineGroup : "other";
       setMachineDetailTab(group);
       target = document.getElementById("machine-task-" + id);
     } else {
@@ -541,7 +546,7 @@ function renderDeptTasksTab(dept) {
           </div>
           <div class="task-form-row3">
             <div><label class="field-label">${isOfficeDept(dept) ? t("form_project_attach") : t("form_machine_attach")}</label>
-              <select id="f-machine" style="width:100%" ${isOfficeDept(dept) ? "" : `onchange="document.getElementById('f-machine-task-type').disabled=!this.value"`}>
+              <select id="f-machine" style="width:100%" ${isOfficeDept(dept) ? "" : `onchange="updateMachineTaskTypeSelect(this.value)"`}>
                 <option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machineOptions}
               </select>
             </div>
