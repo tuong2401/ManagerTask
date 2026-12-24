@@ -3,7 +3,7 @@ const MACHINE_GROUPS = {
   electrical: ["Bản vẽ điện", "Electrical drawings"],
   mechanicalLR: ["LR Cơ Khí", "Mechanical LR"],
   electricalLR: ["LR Điện", "Electrical LR"],
-  purchasing: ["Hàng mua (BOM)", "Purchasing (BOM)"],
+  purchasing: ["Hàng mua/Hàng gia công", "Purchased/Machined parts"],
   testing: ["Test máy", "Machine testing"],
   shipping: ["Hồ sơ xuất máy", "Machine delivery documents"],
   spec: ["Spec & tài liệu", "Specs & documents"],
@@ -18,10 +18,24 @@ const MACHINE_DETAIL_TABS = {
 const MACHINE_TASK_GROUPS = Object.keys(MACHINE_GROUPS).filter((key) => key !== "spec");
 const MACHINE_PROGRESS_GROUPS = MACHINE_TASK_GROUPS.filter((key) => key !== "meetings");
 const MECHANICAL_DRAWING_SECTIONS = {
-  layout: { label: ["Bản vẽ Layout", "Layout drawings"], task: "Vẽ Layout" },
-  detail: { label: ["Bản vẽ chi tiết", "Detail drawings"], task: "Vẽ bản vẽ chi tiết" },
-  drawing2d: { label: ["Bản vẽ 2D", "2D drawings"], task: "Chiếu bản vẽ 2D" },
+  layout: { label: ["Bản vẽ Layout", "Layout drawings"] },
+  detail: { label: ["Bản vẽ chi tiết", "Detail drawings"] },
+  cableTray: { label: ["Máng điện", "Cable trays"] },
+  drawing2d: { label: ["Bản vẽ 2D", "2D drawings"] },
 };
+// Công việc có sẵn của mỗi máy. legacyFlag: máy có cờ này đã được tạo công việc đó ở phiên bản trước.
+// oldTitle: tên có sẵn trước đây, được đổi sang title nếu người dùng chưa tự sửa.
+const MACHINE_DEFAULT_TASKS = [
+  { group: "mechanical", key: "layout", title: "Bản vẽ Layout", oldTitle: "Vẽ Layout", legacyFlag: "mechanicalDefaultsCreated" },
+  { group: "mechanical", key: "detail", title: "Bản vẽ chi tiết", oldTitle: "Vẽ bản vẽ chi tiết", legacyFlag: "mechanicalDefaultsCreated" },
+  { group: "mechanical", key: "cableTray", title: "Máng điện" },
+  { group: "electrical", key: "drawings", title: "Bản vẽ điện", legacyFlag: "electricalDefaultsCreated" },
+  { group: "electrical", key: "io-layout", title: "Bản vẽ lắp I/O", legacyFlag: "electricalDefaultsCreated" },
+  { group: "electrical", key: "detail", title: "Bản vẽ chi tiết" },
+  { group: "mechanicalLR", key: "assembly", title: "Lắp ráp cơ khí" },
+  { group: "electricalLR", key: "assembly", title: "Lắp ráp điện" },
+  { group: "purchasing", key: "electrical-list", title: "List điện" },
+];
 const DRAWING_FOLDER_TYPES = {
   mechanical: [
     { key: "mechanical2d", label: ["Bản vẽ 2D", "2D drawings"] },
@@ -62,42 +76,37 @@ function machineTaskClassification(value) {
   return { machineGroup: group, mechanicalSection: section };
 }
 
-function addMachineDrawingDefaults(machine) {
-  if (!hasPermission("task:create", machine.departmentId)) return false;
-  const defaultsByGroup = [
-    {
-      group: "mechanical", flag: "mechanicalDefaultsCreated",
-      entries: Object.entries(MECHANICAL_DRAWING_SECTIONS).map(([key, item]) => [key, item.task]),
-    },
-    {
-      group: "electrical", flag: "electricalDefaultsCreated",
-      entries: [["drawings", "Bản vẽ điện"], ["io-layout", "Bản vẽ lắp I/O"]],
-    },
-  ];
-  let changed = false;
-  for (const { group, flag, entries } of defaultsByGroup) {
-    if (machine[flag]) continue;
-    for (const [key, title] of entries) {
-      const id = `${machine.id}-${group}-${key}`;
-      if (taskById(id)) continue;
-      if (group === "electrical" && tasks.some((task) => task.machineId === machine.id &&
-          task.machineGroup === group && normalizeMachineSearch(task.title || "") === normalizeMachineSearch(title))) continue;
-      appendTask({
-        id, title, departmentId: machine.departmentId, machineId: machine.id, machineGroup: group,
-        mechanicalSection: group === "mechanical" ? key : "", assembly: "", assigneeId: "",
-        startDate: "", endDate: "", deadline: "", notes: "",
-      });
+function addMachineDefaultTasks(machine) {
+  if (machine.defaultTasksCreated ||
+      !hasPermission("task:create", machine.departmentId)) return false;
+  const machineTasks = tasks.filter((task) => task.machineId === machine.id);
+  // Máy đã hoàn thành giữ nguyên, để không bị chuyển lại thành chưa xong.
+  if (machineDeliveryProgress(machine, machineTasks).status === "done") return false;
+  for (const { group, key, title, oldTitle, legacyFlag } of MACHINE_DEFAULT_TASKS) {
+    const id = `${machine.id}-${group}-${key}`;
+    if (machineTasks.some((task) => task.machineGroup === group &&
+        normalizeMachineSearch(task.title || "") === normalizeMachineSearch(title))) continue;
+    const existing = taskById(id);
+    if (existing) {
+      if (oldTitle && existing.title === oldTitle) existing.title = title;
+      continue;
     }
-    machine[flag] = true;
-    changed = true;
+    // Đã từng được tạo nhưng không còn: người dùng đã xóa, không tạo lại.
+    if (legacyFlag && machine[legacyFlag]) continue;
+    appendTask({
+      id, title, departmentId: machine.departmentId, machineId: machine.id, machineGroup: group,
+      mechanicalSection: group === "mechanical" ? key : "", assembly: "", assigneeId: "",
+      startDate: "", endDate: "", deadline: "", notes: "",
+    });
   }
-  return changed;
+  machine.defaultTasksCreated = true;
+  return true;
 }
 
 async function selectWorkspaceMachine(id, group = "overview") {
   const machine = id ? machineById(id) : null;
   if (id && machine?.departmentId !== activeDeptId) return;
-  const addedDefaults = machine && addMachineDrawingDefaults(machine);
+  const addedDefaults = machine && addMachineDefaultTasks(machine);
   selectedMachineId = id;
   selectedMachineGroup = id ? group : "";
   editingMachine = false;
@@ -217,7 +226,7 @@ async function saveWorkspaceMachine(event) {
   else {
     const newMachine = { id: uid("m"), departmentId: dept.id, completed: false, ...details, ...(groupName && { groupName }) };
     machines.push(newMachine);
-    addMachineDrawingDefaults(newMachine);
+    addMachineDefaultTasks(newMachine);
   }
   editingMachine = false;
   render();

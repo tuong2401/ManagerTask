@@ -18,6 +18,10 @@
 .leave-preview::backdrop { background: #07272988; }
 .leave-preview header { display: flex; align-items: center; gap: 10px; padding: 12px; }
 .leave-preview strong { margin-right: auto; }
+.signature-dialog { width: min(420px, 96vw); }
+.signature-dialog .signature-body { padding: 0 12px 12px; font-size: 13px; }
+.signature-dialog img { display: block; max-width: 100%; height: 130px; margin: 10px auto; object-fit: contain; }
+.signature-dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
 .leave-preview iframe { display: block; width: 100%; height: 78dvh; border: 0; }
 body:has(.department-workspace) {
   --ocean: #006c61;
