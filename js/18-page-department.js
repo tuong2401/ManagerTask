@@ -72,6 +72,8 @@ function historyFieldLabel(field) {
     deadline: ["Deadline", "Deadline"], assigneeId: ["PIC", "PIC"], machineId: ["Máy", "Machine"],
     machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"], groupName: ["Tên nhóm", "Group name"],
     machineTestDate: ["Ngày test máy", "Machine test date"], defaultTasksCreated: ["Tạo công việc có sẵn", "Default tasks added"],
+    testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"],
+    mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],

@@ -17,7 +17,8 @@ const MACHINE_DETAIL_TABS = {
 };
 const MACHINE_TASK_GROUPS = Object.keys(MACHINE_GROUPS).filter((key) => key !== "spec");
 const MACHINE_PROGRESS_GROUPS = MACHINE_TASK_GROUPS.filter((key) => key !== "meetings");
-// Giai đoạn "Thiết kế báo giá": máy chưa có đủ mã quản lý Tazmo và mã quản lý Facility.
+// Giai đoạn "Thiết kế báo giá": máy chưa có cả mã quản lý Tazmo lẫn mã quản lý Facility.
+// Có một trong hai mã là đã nhận đơn hàng.
 const MACHINE_QUOTE_LABEL = ["Thiết kế báo giá", "Quotation design"];
 const MACHINE_QUOTE_GROUPS = {
   quoteMechanical: ["Thiết kế cơ khí", "Mechanical design"],
@@ -32,6 +33,8 @@ const MECHANICAL_DRAWING_SECTIONS = {
   drawing2d: { label: ["Bản vẽ 2D", "2D drawings"] },
 };
 // Công việc có sẵn của mỗi máy. legacyFlag: máy có cờ này đã được tạo công việc đó ở phiên bản trước.
+// createdFlag: cờ ghi nhận máy đã được thêm công việc đó, mặc định là defaultTasksCreated.
+// Công việc bổ sung sau dùng cờ riêng để máy cũ cũng được thêm mà không tạo lại công việc đã xóa.
 // oldTitle: tên có sẵn trước đây, được đổi sang title nếu người dùng chưa tự sửa.
 const MACHINE_DEFAULT_TASKS = [
   { group: "mechanical", key: "layout", title: "Bản vẽ Layout", oldTitle: "Vẽ Layout", legacyFlag: "mechanicalDefaultsCreated" },
@@ -43,6 +46,9 @@ const MACHINE_DEFAULT_TASKS = [
   { group: "mechanicalLR", key: "assembly", title: "Lắp ráp cơ khí" },
   { group: "electricalLR", key: "assembly", title: "Lắp ráp điện" },
   { group: "purchasing", key: "electrical-list", title: "List điện" },
+  { group: "testing", key: "cold-check", title: "Check nguội", createdFlag: "testingTasksCreated" },
+  { group: "testing", key: "io-check", title: "Check I/O", createdFlag: "testingTasksCreated" },
+  { group: "testing", key: "auto-run", title: "Test chạy máy tự động", createdFlag: "testingTasksCreated" },
 ];
 const MACHINE_QUOTE_DEFAULT_TASKS = [
   { group: "quoteMechanical", key: "drawings", title: "Bản vẽ cơ khí" },
@@ -71,7 +77,7 @@ function machineText(vi, en) {
 }
 
 function isQuoteMachine(machine) {
-  return !machineFtCode(machine) || !machineFaCode(machine);
+  return !machineFtCode(machine) && !machineFaCode(machine);
 }
 
 function machineDetailTabs(machine) {
@@ -119,13 +125,15 @@ function machineTaskClassification(value, machine) {
 
 function addMachineDefaultTasks(machine) {
   const quoting = isQuoteMachine(machine);
-  const createdFlag = quoting ? "quoteTasksCreated" : "defaultTasksCreated";
-  if (machine[createdFlag] ||
+  const defaults = (quoting ? MACHINE_QUOTE_DEFAULT_TASKS : MACHINE_DEFAULT_TASKS)
+    .map((task) => ({ createdFlag: quoting ? "quoteTasksCreated" : "defaultTasksCreated", ...task }))
+    .filter((task) => !machine[task.createdFlag]);
+  if (!defaults.length ||
       !hasPermission("task:create", machine.departmentId)) return false;
   const machineTasks = tasks.filter((task) => task.machineId === machine.id);
   // Máy đã hoàn thành giữ nguyên, để không bị chuyển lại thành chưa xong.
   if (machineDeliveryProgress(machine, machineTasks).status === "done") return false;
-  for (const { group, key, title, oldTitle, legacyFlag } of quoting ? MACHINE_QUOTE_DEFAULT_TASKS : MACHINE_DEFAULT_TASKS) {
+  for (const { group, key, title, oldTitle, legacyFlag } of defaults) {
     const id = `${machine.id}-${group}-${key}`;
     if (machineTasks.some((task) => task.machineGroup === group &&
         normalizeMachineSearch(task.title || "") === normalizeMachineSearch(title))) continue;
@@ -142,7 +150,7 @@ function addMachineDefaultTasks(machine) {
       startDate: "", endDate: "", deadline: "", notes: "",
     });
   }
-  machine[createdFlag] = true;
+  for (const { createdFlag } of defaults) machine[createdFlag] = true;
   return true;
 }
 
@@ -328,11 +336,12 @@ function machineDeliveryProgress(machine, items, now = new Date()) {
   const delivery = !quoting && machine.deliveryDate ? new Date(machine.deliveryDate + "T00:00:00") : null;
   const pastDelivery = Boolean(delivery && delivery < today);
   const open = items.filter((task) => !isTaskFinished(task));
-  const late = open.filter((task) => {
+  const lateTasks = open.filter((task) => {
     const due = taskDueDate(task);
     const plannedDate = due ? new Date(due + "T00:00:00") : null;
     return pastDelivery || Boolean(plannedDate && (plannedDate < today || (delivery && plannedDate > delivery)));
-  }).length;
+  });
+  const late = lateTasks.length;
   const total = items.length;
   const done = total - open.length;
   const finished = total ? done === total : Boolean(machine.completed);
@@ -340,7 +349,8 @@ function machineDeliveryProgress(machine, items, now = new Date()) {
   return {
     total, done, remaining: open.length, late, status, pastDelivery,
     doing: open.filter((task) => task.status === "doing").length,
-    percent: total ? Math.floor(done / total * 100) : 0,
+    percent: machineProgress(items).percent,
+    latePercent: total ? Math.floor(lateTasks.reduce((sum, task) => sum + 100 - taskProgress(task), 0) / total) : 0,
   };
 }
 
@@ -470,16 +480,31 @@ function renderWorkspaceMachineForm(machine) {
     </form>`;
 }
 
-function machineTaskStatus(task, group) {
+// Tên trạng thái theo từng tab. Mỗi trạng thái có tên riêng để phân biệt được trong combobox.
+function machineStatusLabel(status, group) {
   if (group === "purchasing") {
-    if (["done", "closed"].includes(task.status)) return machineText("Đã nhận hàng", "Received");
-    if (task.status === "doing") return machineText("Đã đặt hàng", "Ordered");
-    return machineText("Còn thiếu / Chưa đặt", "Missing / Not ordered");
+    if (status === "done") return machineText("Đã nhận hàng", "Received");
+    if (status === "doing") return machineText("Đã đặt hàng", "Ordered");
+    if (status === "todo") return machineText("Còn thiếu / Chưa đặt", "Missing / Not ordered");
   }
-  if (["mechanical", "electrical"].includes(group) && ["done", "closed"].includes(task.status)) {
+  if (["mechanical", "electrical"].includes(group) && status === "done") {
     return machineText("Đã xuất bản vẽ", "Drawing issued");
   }
-  return statusInfo(task.status).label;
+  return statusInfo(status).label;
+}
+
+function renderMachineStatusSelect(task, group) {
+  const current = statusInfo(task.status);
+  // Màu của "Chưa làm" quá nhạt, dùng cho chữ sẽ trông như combobox bị khóa.
+  const color = `color:var(--${current.key === "todo" ? "text-dim" : current.color});border-color:var(--${current.color})`;
+  if (!canChangeTaskStatus(task, task.status)) {
+    return `<span class="badge mono" style="${color}">${machineStatusLabel(current.key, group)}</span>`;
+  }
+  return `<select class="status-select" aria-label="${t("col_status")}" style="${color}"
+    onchange="setStatus(this.closest('tr').dataset.task,this.value)">
+    ${STATUS_OPTS.filter((status) => canChangeTaskStatus(task, status.key)).map((status) =>
+      `<option value="${status.key}" ${status === current ? "selected" : ""}>${machineStatusLabel(status.key, group)}</option>`).join("")}
+  </select>`;
 }
 
 function getMachineSpecs(machine) {
@@ -602,22 +627,175 @@ function orderedMechanicalTasks(items) {
   ];
 }
 
+function isMachineTabTask(task, group) {
+  return group === "other"
+    ? task.machineGroup === group || !MACHINE_TASK_GROUPS.includes(task.machineGroup)
+    : task.machineGroup === group;
+}
+
+// Bản vẽ cơ khí xếp theo loại bản vẽ cho tới khi người dùng tự sắp xếp; các tab khác theo thứ tự đã lưu.
+function orderedMachineTasks(machine, group, items) {
+  return group === "mechanical" && !machine.mechanicalTasksOrdered ? orderedMechanicalTasks(items) : items;
+}
+
+// Thứ tự hiển thị là thứ tự trong danh sách đã lưu, nên chỉ đổi chỗ trong các vị trí mà items đang giữ.
+function saveOrderInSlots(list, items, ordered) {
+  const slots = items.map((item) => list.indexOf(item));
+  ordered.forEach((item, index) => { list[slots[index]] = item; });
+}
+
+async function moveMachineTask(id, to) {
+  const machine = machineById(selectedMachineId);
+  const group = selectedMachineGroup;
+  if (!machine || !hasPermission("task:edit", machine.departmentId)) return;
+  const items = deptTasks(machine.departmentId).filter((task) => task.machineId === machine.id &&
+    isMachineStageTask(machine, task) && isMachineTabTask(task, group));
+  const rows = [...orderedMachineTasks(machine, group, items)];
+  const from = rows.findIndex((task) => task.id === id);
+  if (from === -1 || !rows[to] || from === to) return;
+  rows.splice(to, 0, ...rows.splice(from, 1));
+  saveOrderInSlots(tasks, items, rows);
+  if (group === "mechanical") machine.mechanicalTasksOrdered = true;
+  render();
+  await saveData();
+}
+
+// Nắm một phần tử (ngoài các ô nhập và nút xóa) rồi kéo để đổi thứ tự; thả ra mới lưu, nhấn Esc để hủy.
+// findItem luôn tìm lại phần tử vì trang có thể được vẽ lại khi đang kéo.
+function startReorderDrag(event, { findItem, scrollAreaId, place, save }) {
+  if (event.button !== 0 || event.pointerType !== "mouse" ||
+      event.target.closest("input, select, textarea, .machine-late")) return;
+  const startX = event.clientX;
+  const startY = event.clientY;
+  let pointerX = startX;
+  let pointerY = startY;
+  let dragging = false;
+  let scrollTimer = null;
+
+  function placeItem() {
+    const item = findItem();
+    if (!item) return;
+    item.classList.add("reorder-dragging");
+    place(item, pointerX, pointerY);
+  }
+  function scrollAtEdge() {
+    const area = document.getElementById(scrollAreaId);
+    if (!area) return;
+    const box = area.getBoundingClientRect();
+    const step = pointerY < box.top + 40 ? -12 : pointerY > box.bottom - 40 ? 12 : 0;
+    if (!step) return;
+    area.scrollTop += step;
+    placeItem();
+  }
+  function onMove(ev) {
+    pointerX = ev.clientX;
+    pointerY = ev.clientY;
+    if (!dragging) {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+      dragging = true;
+      getSelection().removeAllRanges();
+      document.body.classList.add("reorder-active");
+      scrollTimer = setInterval(scrollAtEdge, 20);
+    }
+    placeItem();
+  }
+  function finish(accepted) {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("keydown", onKey);
+    clearInterval(scrollTimer);
+    if (!dragging) return;
+    document.body.classList.remove("reorder-active");
+    const item = findItem();
+    if (accepted && item) save([...item.parentElement.children].indexOf(item));
+    // Vẽ lại để bỏ đánh dấu đang kéo và trả về thứ tự đã lưu nếu bị hủy.
+    if (findItem()?.classList.contains("reorder-dragging")) render();
+  }
+  function onUp() {
+    if (dragging) {
+      // Thả chuột sau khi kéo không được tính là bấm mở công việc hoặc mở máy.
+      const stopClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+      window.addEventListener("click", stopClick, true);
+      setTimeout(() => window.removeEventListener("click", stopClick, true));
+    }
+    finish(true);
+  }
+  function onCancel() { finish(false); }
+  function onKey(ev) { if (ev.key === "Escape") finish(false); }
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("keydown", onKey);
+}
+
+function startMachineTaskDrag(event, id) {
+  startReorderDrag(event, {
+    findItem: () => document.getElementById("machine-task-" + id),
+    scrollAreaId: "machine-tab-scroll",
+    place(row, x, y) {
+      const others = [...row.parentElement.children].filter((item) => item !== row);
+      const next = others.find((item) => {
+        const box = item.getBoundingClientRect();
+        return y < box.top + box.height / 2;
+      }) || null;
+      if (row.nextElementSibling !== next) row.parentElement.insertBefore(row, next);
+    },
+    save: (to) => moveMachineTask(id, to),
+  });
+}
+
+// Chỉ đổi thứ tự trong cùng nhóm, tên nhóm của máy giữ nguyên.
+async function moveMachine(id, to) {
+  const machine = machineById(id);
+  if (!machine || !hasPermission("machine:toggle", machine.departmentId)) return;
+  const { items } = groupMachines(deptMachines(machine.departmentId)).find((group) => group.items.includes(machine));
+  const from = items.indexOf(machine);
+  if (!items[to] || from === to) return;
+  const ordered = [...items];
+  ordered.splice(to, 0, ...ordered.splice(from, 1));
+  saveOrderInSlots(machines, items, ordered);
+  render();
+  await saveData();
+}
+
+function startMachineDrag(event, id) {
+  startReorderDrag(event, {
+    findItem: () => document.getElementById("machine-entry-" + id),
+    scrollAreaId: "machine-search-results",
+    place(card, x, y) {
+      const cards = [...card.parentElement.children];
+      const over = cards.find((item) => {
+        const box = item.getBoundingClientRect();
+        return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+      });
+      if (!over || over === card) return;
+      if (cards.indexOf(over) > cards.indexOf(card)) over.after(card);
+      else over.before(card);
+    },
+    save: (to) => moveMachine(id, to),
+  });
+}
+
 function renderMachineTaskRows(items, group) {
   const showProgress = MACHINE_PROGRESS_GROUPS.includes(group) || Object.hasOwn(MACHINE_QUOTE_GROUPS, group);
   const columns = ["col_task", "col_pic", "excel_col_start", "col_deadline", "col_status"];
   if (showProgress) columns.push("col_progress");
   columns.push("col_notes");
   const members = deptEmployees(activeDeptId);
+  const canMove = items.length > 1 && hasPermission("task:edit", activeDeptId);
   return `<div class="table-wrap"><table class="machine-task-rows">
-    <thead><tr>${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
+    <thead><tr>${canMove ? `<th scope="col" aria-label="${machineText("Thứ tự", "Order")}"></th>` : ""}${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
     <tbody>${!items.length ? `<tr><td colspan="${columns.length}" class="empty-table">${t("no_tasks_table")}</td></tr>` : ""}
     ${items.map((task) => {
     const overdue = isOverdue(task);
     const disabled = hasPermission("task:edit", task.departmentId) && canEditTask(task) ? "" : "disabled";
     return `<tr class="${overdue ? "machine-task-overdue" : ""}"
       id="machine-task-${escapeAttr(task.id)}" data-task="${escapeAttr(task.id)}"
+      ${canMove ? `onpointerdown="startMachineTaskDrag(event,this.dataset.task)"` : ""}
       onclick="openTaskFromRow(event,this.dataset.task)">
-      <td><button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
+      ${canMove ? `<td class="machine-move-cell" title="${machineText("Kéo để đổi thứ tự", "Drag to reorder")}">${ic("grip")}</td>` : ""}
+      <td class="machine-title-cell"><button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
         onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button>
         ${group === "mechanical" && task.assembly ? `<div class="machine-meta">${machineText("Cụm", "Assembly")}: ${escapeHtml(task.assembly)}</div>` : ""}
       </td>
@@ -632,7 +810,7 @@ function renderMachineTaskRows(items, group) {
           onclick="this.showPicker?.()" onchange="updateField(this.closest('tr').dataset.task,this.name,this.value)">
       </td>`).join("")}
       <td>
-        <span class="badge mono" style="color:var(--${statusInfo(task.status).color});border-color:currentColor">${machineTaskStatus(task, group)}</span>
+        ${renderMachineStatusSelect(task, group)}
         ${overdue ? `<span class="machine-meta machine-late">${t("overdue")}</span>` : ""}
       </td>
       ${showProgress ? `<td class="machine-progress-cell">${renderTaskProgressInput(task)}</td>` : ""}
@@ -700,7 +878,7 @@ function renderMachineGroup(machine, group, items) {
   if (group === "spec") return renderMachineSpec(machine);
   const canCreate = hasPermission("task:create", machine.departmentId);
   const progress = machineProgress(items);
-  const rows = group === "mechanical" ? orderedMechanicalTasks(items) : items;
+  const rows = orderedMachineTasks(machine, group, items);
   return `
     <section class="machine-card">
       ${renderMachineTaskHeading(machine, canCreate)}
@@ -768,13 +946,14 @@ function searchWorkspaceMachines(value) {
   results.querySelector(".machine-search-empty").hidden = !query || hasMatch;
 }
 
+// Vòng tròn chia theo % khối lượng công việc để khớp với số % ở giữa.
 function renderMachineDeliveryDonut(progress, size = 144, thickness = 17) {
   const segments = [
-    { label: t("stat_completed"), color: "green", value: progress.done },
-    { label: machineText("Chưa hoàn thành", "Incomplete"), color: "border-strong", value: progress.remaining - progress.late },
-    { label: machineText("Trễ hoặc vượt ngày giao", "Late or scheduled after delivery"), color: "red", value: progress.late },
+    { label: t("stat_completed") + " (%)", color: "green", value: progress.percent },
+    { label: machineText("Chưa hoàn thành (%)", "Incomplete (%)"), color: "border-strong", value: 100 - progress.percent - progress.latePercent },
+    { label: machineText("Trễ hoặc vượt ngày giao (%)", "Late or scheduled after delivery (%)"), color: "red", value: progress.latePercent },
   ];
-  return buildDonut(segments, { size, thickness, centerLabel: progress.percent + "%", total: progress.total });
+  return buildDonut(segments, { size, thickness, centerLabel: progress.percent + "%", total: progress.total ? 100 : 0 });
 }
 
 function renderMachineJournal(items) {
@@ -791,15 +970,17 @@ function renderMachineJournal(items) {
   </section>`;
 }
 
-function renderMachineListCard(dept, item, progress, query) {
+function renderMachineListCard(dept, item, progress, query, canMove) {
   const searchName = normalizeMachineSearch(item.name || "");
-  return `<div class="machine-card machine-entry" data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}>
+  return `<div class="machine-card machine-entry" id="machine-entry-${escapeAttr(item.id)}" data-machine="${escapeAttr(item.id)}"
+    ${canMove ? `onpointerdown="startMachineDrag(event,this.dataset.machine)"` : ""} data-search-name="${escapeAttr(searchName)}" ${searchName.includes(query) ? "" : "hidden"}>
     <button type="button" class="machine-list-card machine-entry-open" data-machine="${escapeAttr(item.id)}"
       onclick="selectWorkspaceMachine(this.dataset.machine)">
       ${renderMachineIdentity(item, progress, false)}
       ${renderMachineProgress(progress)}
     </button>
     <div class="machine-entry-footer">
+      ${canMove ? `<span class="machine-entry-grip" title="${machineText("Kéo để đổi thứ tự", "Drag to reorder")}">${ic("grip")}</span>` : ""}
       <strong class="machine-delivery-date">${machineDeliveryText(item)}</strong>
       ${hasPermission("machine:toggle", dept.id) ? `<button type="button" class="machine-late" data-machine="${escapeAttr(item.id)}"
         onclick="deleteWorkspaceMachine(this.dataset.machine)">${machineText("Xóa", "Delete")}</button>` : ""}
@@ -812,7 +993,8 @@ function renderMachineList(dept, list, query) {
   const progress = new Map(list.map((item) =>
     [item.id, machineDeliveryProgress(item, deptItems.filter((task) => task.machineId === item.id))]));
   const grid = (items) => `<div class="machine-grid">${items.map((item) =>
-    renderMachineListCard(dept, item, progress.get(item.id), query)).join("")}</div>`;
+    renderMachineListCard(dept, item, progress.get(item.id), query,
+      items.length > 1 && hasPermission("machine:toggle", dept.id))).join("")}</div>`;
   const groups = groupMachines(list);
   if (!groups.some((group) => group.key)) return grid(list);
   return groups.map((group) => {
@@ -857,9 +1039,7 @@ function renderMachineWorkspace(dept) {
   if (!Object.hasOwn(tabs, selectedMachineGroup)) selectedMachineGroup = "overview";
   const machineTasks = deptTasks(dept.id).filter((task) => task.machineId === machine.id);
   const items = machineTasks.filter((task) => isMachineStageTask(machine, task));
-  const groupItems = (key) => items.filter((task) => key === "other"
-    ? task.machineGroup === key || !MACHINE_TASK_GROUPS.includes(task.machineGroup)
-    : task.machineGroup === key);
+  const groupItems = (key) => items.filter((task) => isMachineTabTask(task, key));
   const canEdit = hasPermission("machine:toggle", dept.id);
   const showOverview = selectedMachineGroup === "overview";
   const currentContent = showOverview ? renderMachineOverview(machine, items, groupItems, canEdit, machineTasks.length - items.length)
@@ -874,7 +1054,7 @@ function renderMachineWorkspace(dept) {
         ${list.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === machine.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
       </select>
     </div>
-    <nav class="view-tabs machine-group-tabs" aria-label="${machineText("Nhóm công việc", "Work categories")}">
+    <nav class="view-tabs machine-group-tabs ${isQuoteMachine(machine) ? "machine-quote-tabs" : ""}" aria-label="${machineText("Nhóm công việc", "Work categories")}">
       ${Object.keys(tabs).map((key) => `
         <button type="button" class="view-tab ${selectedMachineGroup === key ? "active" : ""}" aria-pressed="${selectedMachineGroup === key}" data-group="${key}" onclick="setMachineDetailTab(this.dataset.group)">
           ${machineGroupLabel(key)}

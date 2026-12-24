@@ -42,7 +42,7 @@
 .mo-milestones { display:flex; justify-content:space-between; margin:12px 10% 22px 0; }
 .mo-milestones > div { width:100%; display:grid; justify-items:center; position:relative; gap:4px; text-align:center; }
 .mo-milestones > div + div::before { content:""; position:absolute; top:9px; width:100%; right:50%; border-top:2px dashed #b7c7cf; }
-.mo-milestones > .reached::before { border-top:2px solid var(--ocean); }
+.mo-milestones > div + div::after { content:""; position:absolute; top:9px; width:calc(var(--fill) * 100%); left:-50%; height:2px; background:var(--ocean); }
 .mo-milestones i { z-index:1; width:20px; height:20px; border-radius:50%; border:2px solid #a4bcc7; background:white; }
 .mo-milestones .reached i { background:var(--ocean); border-color:var(--ocean); }
 .mo-milestones > div:last-child, .mo-due b, .mo-due h4, .mo-due h3 .ic { color:#bd2626; }

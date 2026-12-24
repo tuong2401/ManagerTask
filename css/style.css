@@ -725,6 +725,43 @@
   box-sizing: border-box;
 }
 
+.machine-task-rows select.status-select {
+  min-width: 190px;
+}
+
+.machine-task-rows .machine-title-cell {
+  min-width: 130px;
+}
+
+.machine-task-rows .machine-move-cell {
+  width: 1%;
+  padding-inline-end: 0;
+  color: var(--text-faint);
+  cursor: grab;
+}
+
+.reorder-active .department-workspace .machine-task-rows tbody tr.reorder-dragging,
+.reorder-active .department-workspace .machine-entry.reorder-dragging {
+  background: #cdeeea;
+  box-shadow: 0 4px 14px #006e6440;
+}
+
+.machine-entry-grip {
+  display: inline-flex;
+  color: var(--text-faint);
+  cursor: grab;
+}
+
+.machine-entry-grip + .machine-delivery-date {
+  margin-inline-end: auto;
+}
+
+.reorder-active,
+.reorder-active * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
 .machine-task-rows .task-progress-cell {
   min-width: 110px;
 }
