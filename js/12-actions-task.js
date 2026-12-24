@@ -20,7 +20,7 @@ async function addTask() {
   const priority = document.getElementById("f-priority").value;
   const machineId = document.getElementById("f-machine").value;
   const category = machineId
-    ? machineTaskClassification(document.getElementById("f-machine-task-type")?.value || "other")
+    ? machineTaskClassification(document.getElementById("f-machine-task-type")?.value || "other", machineById(machineId))
     : { machineGroup: "", mechanicalSection: "" };
   const startDate = document.getElementById("f-start").value;
   const endDate = document.getElementById("f-end").value;
@@ -186,7 +186,9 @@ async function saveTaskModal(id) {
       const assemblyEl = document.getElementById("m-assembly");
       if (assemblyEl) t.assembly = assemblyEl.value.trim();
       if (machineId !== t.machineId) {
-        t.machineGroup = "";
+        const machine = machineById(machineId);
+        // Máy đang báo giá không có nhóm "Công việc khác", nên đưa công việc vào nhóm báo giá.
+        t.machineGroup = machine && !isOfficeDept(departmentById(machine.departmentId)) && isQuoteMachine(machine) ? "quotation" : "";
         t.mechanicalSection = "";
       }
       t.machineId = machineId;

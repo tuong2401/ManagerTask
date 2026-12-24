@@ -15,6 +15,7 @@ function overviewCategory(group, tasks) {
   const start = tasks.map(task => task.startDate).filter(Boolean).sort()[0];
   const due = tasks.map(taskDueDate).filter(Boolean).sort().at(-1);
   const icons = { mechanical: "cog", electrical: "lightning", mechanicalLR: "grid", electricalLR: "lightning",
+    quoteMechanical: "cog", quoteElectrical: "lightning", quotation: "clipboard",
     purchasing: "folder", testing: "wrench", shipping: "clipboard", other: "list" };
   let status = "todo";
   if (progress.late) status = "overdue";
@@ -37,8 +38,10 @@ function viewMachineTasks() {
   setDeptTab("tasks");
 }
 
-function renderMachineOverview(machine, items, groupItems, canEdit) {
-  const groups = MACHINE_PROGRESS_GROUPS.filter(key => key !== "other" || groupItems(key).length);
+function renderMachineOverview(machine, items, groupItems, canEdit, hiddenCount) {
+  const quoting = isQuoteMachine(machine);
+  const quoteLabel = machineText(...MACHINE_QUOTE_LABEL);
+  const groups = quoting ? Object.keys(MACHINE_QUOTE_GROUPS) : MACHINE_PROGRESS_GROUPS.filter(key => key !== "other" || groupItems(key).length);
   const tasks = groups.flatMap(groupItems);
   const overall = machineDeliveryProgress(machine, tasks);
   const start = tasks.map(task => task.startDate).filter(Boolean).sort()[0];
@@ -52,10 +55,11 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     ["Option", machineOptions(machine).join(", ")],
   ];
   const milestones = [
+    [quoteLabel, machine.quoteDate, true],
     [machineText("Nhận đơn hàng", "Order received"), machine.orderReceivedDate],
     [machineText("Bắt đầu", "Start"), start],
     [machineText("Test Máy", "Machine test"), machine.machineTestDate],
-    [machineText("Ngày Xuất Hàng", "Shipping date"), machine.deliveryDate],
+    [machineText("Ngày Xuất Hàng", "Shipping date"), quoting ? "" : machine.deliveryDate, false, quoting && quoteLabel],
   ];
   const open = tasks.filter(task => !isTaskFinished(task));
   const upcoming = open.filter(task => taskDueDate(task) && !isOverdue(task))
@@ -85,13 +89,16 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
       </section>
       <section class="mo-time">
         <h3>${ic("calendar")} ${machineText("Thời gian dự án","Project timeline")} ${renderMachineScheduleBadge(overall.status)}</h3>
-        <div class="mo-milestones">${milestones.map(([label,date]) => `<div class="${date && date <= leaveToday() ? "reached" : ""}">
-          <i></i><strong>${label}</strong>${fmtDate(date)}</div>`).join("")}</div>
+        <div class="mo-milestones">${milestones.map(([label,date,reached,text]) => `<div class="${reached || (date && date <= leaveToday()) ? "reached" : ""}">
+          <i></i><strong>${label}</strong>${text || fmtDate(date)}</div>`).join("")}</div>
         <div class="mo-bottom">
           <div><strong>${machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
-          <b class="${overall.pastDelivery && overall.remaining ? "late" : ""}">${ic("calendar")} ${overall.status === "done" ? t("stat_completed") : overviewDays(machine.deliveryDate)}</b>
+          <b class="${overall.pastDelivery && overall.remaining ? "late" : ""}">${ic("calendar")} ${quoting ? quoteLabel : overall.status === "done" ? t("stat_completed") : overviewDays(machine.deliveryDate)}</b>
           ${canEdit ? `<button class="machine-edit-btn" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
         </div>
+        ${quoting && hiddenCount ? `<p class="machine-meta">${machineText(
+          `${hiddenCount} công việc khác của máy sẽ hiển thị khi có đủ mã quản lý Tazmo và mã quản lý Facility.`,
+          `${hiddenCount} other tasks will appear once both the Tazmo and Facility management codes are entered.`)}</p>` : ""}
       </section>
     </div>
     ${editingMachine && canEdit ? renderWorkspaceMachineForm(machine) : ""}

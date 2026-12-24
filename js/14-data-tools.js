@@ -57,9 +57,10 @@ function exportExcel() {
     const row = {};
     row[t("excel_col_dept")] = departmentById(m.departmentId) ? departmentById(m.departmentId).name : "";
     row[t("excel_col_machine_name")] = m.name;
-    row[t("excel_col_delivery_date")] = m.deliveryDate ? fmtDate(m.deliveryDate) : "";
+    const quoteLabel = isQuoteMachine(m) ? machineText(...MACHINE_QUOTE_LABEL) : "";
+    row[t("excel_col_delivery_date")] = quoteLabel || (m.deliveryDate ? fmtDate(m.deliveryDate) : "");
     row[t("excel_col_spec")] = m.spec || "";
-    row[t("excel_col_status")] = m.completed ? t("excel_val_completed") : t("excel_val_running");
+    row[t("excel_col_status")] = quoteLabel || (m.completed ? t("excel_val_completed") : t("excel_val_running"));
     return row;
   });
   const wb = XLSX.utils.book_new();
