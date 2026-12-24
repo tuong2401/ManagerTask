@@ -47,20 +47,38 @@ function isTaskStarted(task) {
 }
 
 // Vị trí của máy trên timeline, tính theo số thứ tự mốc:
-// 0 báo giá, 1 nhận đơn hàng, 2 bắt đầu, 3 Techiai, 4 xuất hàng.
+// 0 báo giá, 1 nhận đơn hàng, 2 bắt đầu, 3 Tachiai, 4 xuất hàng.
 // "Bắt đầu" chỉ tính là đã tới khi có công việc "Đang làm" trở lên; ngày chỉ là dự kiến.
-// "Techiai" là ngày khách hàng tới xem chạy máy: chỉ tới khi đã tới ngày đó và xong mọi công việc trước Techiai.
-// Giữa hai mốc này, vị trí chạy theo % các công việc trước Techiai.
-// Từ "Techiai", vị trí chạy theo % hồ sơ xuất máy, chỉ tới "Xuất hàng" khi mọi việc đã xong.
+// "Tachiai" là ngày khách hàng tới xem chạy máy: chỉ tới khi đã tới ngày đó và xong mọi công việc trước Tachiai.
+// Giữa hai mốc này, vị trí chạy theo % các công việc trước Tachiai.
+// Từ "Tachiai", vị trí chạy theo % hồ sơ xuất máy, chỉ tới "Xuất hàng" khi mọi việc đã xong.
 function machineTimelinePosition({ quoting, started, overall, shippingTasks }) {
   if (quoting) return 0;
   const { demo } = overall;
-  if (overall.status === "done" && !(demo.days > 0)) return 4;
+  // Ngày tạm tính không giữ lại máy đã xong hết công việc.
+  if (overall.status === "done" && (demo.estimated || !(demo.days > 0))) return 4;
   if (demo.reached) return 3 + Math.min(machineProgress(shippingTasks).percent / 100, 0.95);
   return started ? 2 + Math.min(demo.percent / 100, 0.95) : 1;
 }
 
-function renderMachineOverview(machine, items, groupItems, canEdit, hiddenCount) {
+// Đếm ngược tới ngày Tachiai; sau Tachiai chỉ còn đóng gói nên không đếm nữa.
+function machineCountdownText(overall) {
+  const { demo } = overall;
+  if (overall.status === "quote") return machineText(...MACHINE_QUOTE_LABEL);
+  if (overall.status === "done") return t("stat_completed");
+  if (demo.reached && demo.days < 0) return machineText("Đã Tachiai", "Tachiai done");
+  return overviewDays(demo.date);
+}
+
+function machineCountdownTitle({ date, estimated }) {
+  if (!date) return "";
+  return estimated
+    ? machineText(`Tính tới ngày Tachiai dự tính ${fmtDate(date)} (trước ngày xuất hàng ${MACHINE_DEMO_DAYS_BEFORE_DELIVERY} ngày)`,
+      `Until the estimated Tachiai date ${fmtDate(date)} (${MACHINE_DEMO_DAYS_BEFORE_DELIVERY} days before shipping)`)
+    : machineText(`Tính tới ngày Tachiai ${fmtDate(date)}`, `Until the Tachiai date ${fmtDate(date)}`);
+}
+
+function renderMachineOverview(machine, items, groupItems, canEdit) {
   const quoting = isQuoteMachine(machine);
   const quoteLabel = machineText(...MACHINE_QUOTE_LABEL);
   const groups = quoting ? Object.keys(MACHINE_QUOTE_GROUPS) : MACHINE_PROGRESS_GROUPS.filter(key => key !== "other" || groupItems(key).length);
@@ -83,7 +101,8 @@ function renderMachineOverview(machine, items, groupItems, canEdit, hiddenCount)
     [quoteLabel, machine.quoteDate],
     [machineText("Nhận đơn hàng", "Order received"), machine.orderReceivedDate],
     [machineText("Bắt đầu", "Start"), start],
-    ["Techiai", quoting ? "" : machine.machineTestDate],
+    ["Tachiai", overall.demo.date,
+      overall.demo.estimated && `${fmtDate(overall.demo.date)}<small>(${machineText("dự tính", "estimated")})</small>`],
     [machineText("Ngày Xuất Hàng", "Shipping date"), quoting ? "" : machine.deliveryDate, quoting && quoteLabel],
   ];
   const open = tasks.filter(task => !isTaskFinished(task));
@@ -119,12 +138,9 @@ function renderMachineOverview(machine, items, groupItems, canEdit, hiddenCount)
         ${renderMachineDemoWarning(overall.demo)}
         <div class="mo-bottom">
           <div><strong>${quoting ? machineText("Tiến độ thiết kế báo giá","Quotation design progress") : machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
-          <b class="${overall.pastDelivery && overall.remaining ? "late" : ""}">${ic("calendar")} ${quoting ? quoteLabel : overall.status === "done" ? t("stat_completed") : overviewDays(machine.deliveryDate)}</b>
+          <b class="${overall.demo.days < 0 && overall.demo.remaining ? "late" : ""}" title="${machineCountdownTitle(overall.demo)}">${ic("calendar")} ${machineCountdownText(overall)}</b>
           ${canEdit ? `<button class="machine-edit-btn" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
         </div>
-        ${quoting && hiddenCount ? `<p class="machine-meta">${machineText(
-          `${hiddenCount} công việc khác của máy sẽ hiển thị khi có mã quản lý Tazmo hoặc mã quản lý Facility.`,
-          `${hiddenCount} other tasks will appear once a Tazmo or Facility management code is entered.`)}</p>` : ""}
       </section>
     </div>
     ${editingMachine && canEdit ? renderWorkspaceMachineForm(machine) : ""}
