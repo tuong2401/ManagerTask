@@ -328,6 +328,31 @@ function renderMachineProgress(progress) {
     </div>`;
 }
 
+// Ngày Techiai (machineTestDate) là ngày khách hàng tới xem chạy máy. Trước ngày đó phải xong mọi công việc của đơn hàng,
+// trừ hồ sơ xuất máy. Bắt đầu cảnh báo khi còn MACHINE_DEMO_WARNING_DAYS ngày mà chưa xong.
+const MACHINE_DEMO_WARNING_DAYS = 7;
+
+function machineDemoStatus(demoDate, items, today) {
+  const required = items.filter((task) => task.machineGroup !== "shipping");
+  const remaining = required.filter((task) => !isTaskFinished(task)).length;
+  const days = demoDate ? Math.round((new Date(demoDate + "T00:00:00") - today) / 86400000) : null;
+  return {
+    remaining, days,
+    percent: machineProgress(required).percent,
+    reached: required.length > 0 && !remaining && days !== null && days <= 0,
+    warning: remaining > 0 && days !== null && days <= MACHINE_DEMO_WARNING_DAYS,
+  };
+}
+
+function renderMachineDemoWarning({ warning, days, remaining }) {
+  if (!warning) return "";
+  const when = days > 0 ? machineText(`Còn ${days} ngày tới ngày Techiai`, `${days} days until Techiai`)
+    : days === 0 ? machineText("Hôm nay là ngày Techiai", "Techiai is today")
+    : machineText(`Đã quá ngày Techiai ${-days} ngày`, `The Techiai date passed ${-days} days ago`);
+  return `<div class="machine-demo-warning ${days <= 0 ? "due" : ""}">${ic("alert")}
+    <span>${when}, ${machineText(`còn ${remaining} công việc chưa xong`, `${remaining} tasks unfinished`)}</span></div>`;
+}
+
 function machineDeliveryProgress(machine, items, now = new Date()) {
   const quoting = isQuoteMachine(machine);
   items = items.filter((task) => isMachineStageTask(machine, task) &&
@@ -349,6 +374,7 @@ function machineDeliveryProgress(machine, items, now = new Date()) {
   return {
     total, done, remaining: open.length, late, status, pastDelivery,
     doing: open.filter((task) => task.status === "doing").length,
+    demo: machineDemoStatus(quoting ? "" : machine.machineTestDate, items, today),
     percent: machineProgress(items).percent,
     latePercent: total ? Math.floor(lateTasks.reduce((sum, task) => sum + 100 - taskProgress(task), 0) / total) : 0,
   };
@@ -461,7 +487,7 @@ function renderWorkspaceMachineForm(machine) {
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
         <label>${machineText("Ngày thiết kế báo giá", "Quotation design date")}<input name="quoteDate" type="date" value="${escapeAttr(machine?.quoteDate || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
-        <label>${machineText("Ngày test máy", "Machine test date")}<input name="machineTestDate" type="date" value="${escapeAttr(machine?.machineTestDate || "")}"></label>
+        <label>${machineText("Ngày Techiai", "Techiai date")}<input name="machineTestDate" type="date" value="${escapeAttr(machine?.machineTestDate || "")}"></label>
         <label>${machineText("Ngày giao hàng", "Delivery date")}<input name="deliveryDate" type="date" value="${escapeAttr(machine?.deliveryDate || "")}"></label>
         <div class="machine-options">
           <span>Option</span>
@@ -978,6 +1004,7 @@ function renderMachineListCard(dept, item, progress, query, canMove) {
       onclick="selectWorkspaceMachine(this.dataset.machine)">
       ${renderMachineIdentity(item, progress, false)}
       ${renderMachineProgress(progress)}
+      ${renderMachineDemoWarning(progress.demo)}
     </button>
     <div class="machine-entry-footer">
       ${canMove ? `<span class="machine-entry-grip" title="${machineText("Kéo để đổi thứ tự", "Drag to reorder")}">${ic("grip")}</span>` : ""}
