@@ -153,9 +153,9 @@ async function updateTaskProgress(id, value) {
   await saveData();
 }
 
-function openTaskFromRow(event, id) {
+function openTaskFromRow(event, id, open = openTaskModal) {
   if (event.defaultPrevented || event.target.closest("input, select, textarea, button, a, .actions-cell")) return;
-  openTaskModal(id);
+  open(id);
 }
 
 function openTaskModal(id) { taskModalId = id; render(); }

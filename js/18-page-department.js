@@ -134,13 +134,26 @@ function historyTargets(dept) {
   };
 }
 
+// Công việc có hiển thị trong một tab của máy hay không.
+function hasMachineTab(task) {
+  const machine = machineById(task.machineId);
+  return machine?.departmentId === activeDeptId && isMachineStageTask(machine, task);
+}
+
+// Danh sách công việc: mở tab của máy; công việc không nằm trong tab nào thì mở cửa sổ chi tiết.
+function openTaskFromList(id) {
+  const task = taskById(id);
+  if (task && hasMachineTab(task)) openTaskLocation(id);
+  else openTaskModal(id);
+}
+
 // Mở tab chứa công việc và đánh dấu dòng của công việc đó.
 function openTaskLocation(id) {
   const task = taskById(id);
   if (task?.departmentId !== activeDeptId) return;
   let target;
-  const machine = machineById(task.machineId);
-  if (machine?.departmentId === activeDeptId && isMachineStageTask(machine, task)) {
+  if (hasMachineTab(task)) {
+    const machine = machineById(task.machineId);
     deptTab = "machines";
     selectWorkspaceMachine(task.machineId);
     const group = machineTaskGroups(machine).includes(task.machineGroup) ? task.machineGroup : "other";
@@ -480,6 +493,100 @@ function renderTaskProgressInput(task) {
   </div>`;
 }
 
+// Tạo ô nhập cho mọi dòng cùng lúc rất chậm khi có nhiều công việc (mỗi dòng có 8 ô nhập/danh sách chọn).
+// Mỗi dòng chỉ vẽ trước tên công việc và máy; các cột còn lại được vẽ khi dòng sắp cuộn tới.
+// Ô chờ (.task-row-pending) vẫn chứa PIC cố định và ghi chú để tìm bằng Ctrl+F.
+const TASK_ROW_PRELOAD = 1000; // px phía trên và dưới vùng đang xem
+let taskRowHeight = 48;        // chiều cao dòng chưa vẽ đủ, đo lại sau mỗi lần vẽ
+let taskRowObserver = null;
+
+function renderTaskRowControls(task, emps) {
+  const emp = employeeById(task.assigneeId);
+  const fixedPic = machineGroupPic(task.machineGroup);
+  const overdue = isOverdue(task);
+  const prio = priorityInfo(task.priority);
+  const st = statusInfo(task.status);
+  const canEdit = canEditTask(task);
+  const canDelete = canDeleteTask(task);
+  const isManager = hasPermission('task:edit', task.departmentId);
+  const canEditNotes = canEditTaskNotes(task);
+  const isPic = currentUser && task.assigneeId === currentUser.id;
+  const canChangeStatus = canChangeTaskStatus(task, task.status);
+  // Quản lý được chọn tất cả trạng thái bao gồm closed. Nhân viên không có tuỳ chọn closed.
+  const availableStatusOpts = isManager ? STATUS_OPTS : STATUS_OPTS.filter((s) => s.key !== 'closed');
+  return `
+    <td class="col-assignee">
+      ${fixedPic ? escapeHtml(fixedPic) : `<select class="task-pic-select" aria-label="${t("col_pic")}" ${isManager && canEdit ? "" : "disabled"}
+        onchange="updateField(this.closest('tr').dataset.taskId,'assigneeId',this.value)">
+        <option value="">${t("unassigned")}</option>
+        ${emps.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === emp?.id ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
+      </select>`}
+    </td>
+    <td><select class="status-select priority-select"
+      aria-label="${t("col_priority")}" style="color:var(--${prio.color});border-color:var(--${prio.color})"
+      data-task="${escapeAttr(task.id)}" ${canChangeTaskPriority(task) ? "" : "disabled"}
+      onchange="updateField(this.dataset.task,'priority',this.value)">
+      ${Object.entries(PRIORITY).map(([key, option]) => `<option value="${key}" ${option === prio ? "selected" : ""}>${option.label}</option>`).join("")}
+    </select></td>
+    <td>
+      ${
+        (isManager || (isPic && task.status !== 'closed' && !overdue))
+          ? `<select class="status-select" style="color:var(--${st.color});border-color:var(--${st.color})" onchange="setStatus('${task.id}',this.value)">
+              ${availableStatusOpts.map((s) => `<option value="${s.key}" ${s.key === task.status ? "selected" : ""}>${s.label}</option>`).join("")}
+            </select>`
+          : `<span class="badge mono" style="color:var(--${st.color});border-color:var(--${st.color})">${st.label}</span>`
+      }
+    </td>
+    <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.startDate || ""}" onchange="updateField('${task.id}','startDate',this.value)" /></td>
+    <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.endDate || ""}" onchange="updateField('${task.id}','endDate',this.value)" /></td>
+    <td class="col-date ${overdue ? "overdue" : ""}">
+      <div class="task-deadline">
+        <input type="date" class="date-edit ${overdue ? "overdue" : ""}" ${!isManager ? "disabled" : ""} value="${task.deadline || ""}" onchange="updateField('${task.id}','deadline',this.value)" />
+        ${overdue ? `<span class="deadline-warning" role="img" aria-label="${t("overdue")}" title="${t("overdue")}">⚠</span>` : ""}
+      </div>
+    </td>
+    <td class="col-notes"><textarea class="notes-edit" rows="1" placeholder="${t("notes_placeholder")}" ${!canEditNotes ? "disabled" : ""} title="${escapeAttr(task.notes || "")}" onchange="updateField('${task.id}','notes',this.value)">${escapeHtml(task.notes || "")}</textarea></td>
+    <td>${renderTaskProgressInput(task)}</td>
+    <td><div class="actions-cell">
+      <span class="row-resizer" title="${t("drag_row_height")}" onmousedown="startRowResize(event,this)">${ic("grip")}</span>
+      ${canDelete ? `<button class="icon-btn danger" onclick="deleteTask('${task.id}')" aria-label="${t("btn_delete")}">${ic("trash")}</button>` : ""}
+    </div></td>`;
+}
+
+function fillTaskRow(row, emps = deptEmployees(activeDeptId)) {
+  const pending = row.querySelector(".task-row-pending");
+  const task = pending && taskById(row.dataset.taskId);
+  if (task) pending.outerHTML = renderTaskRowControls(task, emps);
+  taskRowObserver?.unobserve(row);
+}
+
+// Gọi sau khi vẽ trang và khôi phục vị trí cuộn: vẽ đủ các dòng đang thấy, các dòng khác chờ cuộn tới.
+function setupTaskRows() {
+  taskRowObserver?.disconnect();
+  taskRowObserver = null;
+  const list = document.getElementById("task-list-scroll");
+  if (!list) return;
+  const rows = [...list.querySelectorAll(".task-list-row")];
+  if (!rows.length) return;
+  const emps = deptEmployees(activeDeptId);
+  const view = list.getBoundingClientRect();
+  const visible = rows.filter((row) => {
+    const { top, bottom } = row.getBoundingClientRect();
+    return bottom >= view.top && top <= view.bottom;
+  });
+  visible.forEach((row) => fillTaskRow(row, emps));
+  const heights = visible.filter((row) => !row.style.height).map((row) => row.getBoundingClientRect().height);
+  if (heights.length) {
+    taskRowHeight = Math.min(...heights);
+    list.querySelector("tbody").style.setProperty("--task-row-height", taskRowHeight + "px");
+  }
+  taskRowObserver = new IntersectionObserver((entries) => {
+    const members = deptEmployees(activeDeptId);
+    for (const { isIntersecting, target } of entries) if (isIntersecting) fillTaskRow(target, members);
+  }, { root: list, rootMargin: TASK_ROW_PRELOAD + "px 0px" });
+  rows.forEach((row) => { if (row.querySelector(".task-row-pending")) taskRowObserver.observe(row); });
+}
+
 function renderDeptTasksTab(dept) {
   const emps = deptEmployees(dept.id);
   const allDeptTasks = deptTasks(dept.id);
@@ -596,69 +703,19 @@ function renderDeptTasksTab(dept) {
                   .join("")}
               </tr>
             </thead>
-            <tbody>
+            <tbody style="--task-row-height:${taskRowHeight}px">
               ${visibleTasks.length === 0 ? `<tr><td colspan="${colWidths.length}" class="empty-table">${t("no_tasks_table")}</td></tr>` : ""}
-              ${visibleTasks
-                .map((task) => {
-                  const emp = employeeById(task.assigneeId);
-                  const fixedPic = machineGroupPic(task.machineGroup);
-                  const overdue = isOverdue(task);
-                  const prio = priorityInfo(task.priority);
-                  const st = statusInfo(task.status);
-                  const canEdit = canEditTask(task);
-                  const canDelete = canDeleteTask(task);
-                  const isManager = hasPermission('task:edit', task.departmentId);
-                  const canEditNotes = canEditTaskNotes(task);
-                  const isPic = currentUser && task.assigneeId === currentUser.id;
-                  const canChangeStatus = canChangeTaskStatus(task, task.status);
-                  // Quản lý được chọn tất cả trạng thái bao gồm closed. Nhân viên không có tuỳ chọn closed.
-                  const availableStatusOpts = isManager ? STATUS_OPTS : STATUS_OPTS.filter((s) => s.key !== 'closed');
-                  return `
-                  <tr class="task-list-row ${overdue ? "task-row-overdue" : ""}" data-task-id="${escapeAttr(task.id)}"
-                    onclick="openTaskFromRow(event,this.dataset.taskId)"
-                    style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
-                    <td class="col-title"><button class="task-title-btn" onclick="openTaskModal('${task.id}')">${escapeHtml(task.title)}</button></td>
-                    <td>${escapeHtml(machinesById.get(task.machineId)?.name || t("filter_no_machine"))}</td>
-                    <td class="col-assignee">
-                      ${fixedPic ? escapeHtml(fixedPic) : `<select class="task-pic-select" aria-label="${t("col_pic")}" ${isManager && canEdit ? "" : "disabled"}
-                        onchange="updateField(this.closest('tr').dataset.taskId,'assigneeId',this.value)">
-                        <option value="">${t("unassigned")}</option>
-                        ${emps.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === emp?.id ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
-                      </select>`}
-                    </td>
-                    <td><select class="status-select priority-select"
-                      aria-label="${t("col_priority")}" style="color:var(--${prio.color});border-color:var(--${prio.color})"
-                      data-task="${escapeAttr(task.id)}" ${canChangeTaskPriority(task) ? "" : "disabled"}
-                      onchange="updateField(this.dataset.task,'priority',this.value)">
-                      ${Object.entries(PRIORITY).map(([key, option]) => `<option value="${key}" ${option === prio ? "selected" : ""}>${option.label}</option>`).join("")}
-                    </select></td>
-                    <td>
-                      ${
-                        (isManager || (isPic && task.status !== 'closed' && !overdue))
-                          ? `<select class="status-select" style="color:var(--${st.color});border-color:var(--${st.color})" onchange="setStatus('${task.id}',this.value)">
-                              ${availableStatusOpts.map((s) => `<option value="${s.key}" ${s.key === task.status ? "selected" : ""}>${s.label}</option>`).join("")}
-                            </select>`
-                          : `<span class="badge mono" style="color:var(--${st.color});border-color:var(--${st.color})">${st.label}</span>`
-                      }
-                    </td>
-                    <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.startDate || ""}" onchange="updateField('${task.id}','startDate',this.value)" /></td>
-                    <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.endDate || ""}" onchange="updateField('${task.id}','endDate',this.value)" /></td>
-                    <td class="col-date ${overdue ? "overdue" : ""}">
-                      <div class="task-deadline">
-                        <input type="date" class="date-edit ${overdue ? "overdue" : ""}" ${!isManager ? "disabled" : ""} value="${task.deadline || ""}" onchange="updateField('${task.id}','deadline',this.value)" />
-                        ${overdue ? `<span class="deadline-warning" role="img" aria-label="${t("overdue")}" title="${t("overdue")}">⚠</span>` : ""}
-                      </div>
-                    </td>
-                    <td class="col-notes"><textarea class="notes-edit" rows="1" placeholder="${t("notes_placeholder")}" ${!canEditNotes ? "disabled" : ""} title="${escapeAttr(task.notes || "")}" onchange="updateField('${task.id}','notes',this.value)">${escapeHtml(task.notes || "")}</textarea></td>
-                    <td>${renderTaskProgressInput(task)}</td>
-                    <td><div class="actions-cell">
-                      <span class="row-resizer" title="${t("drag_row_height")}" onmousedown="startRowResize(event,this)">${ic("grip")}</span>
-                      ${canDelete ? `<button class="icon-btn danger" onclick="deleteTask('${task.id}')" aria-label="${t("btn_delete")}">${ic("trash")}</button>` : ""}
-                    </div></td>
-                  </tr>
-                `;
-                })
-                .join("")}
+              ${visibleTasks.map((task) => {
+                const overdue = isOverdue(task);
+                return `
+                <tr class="task-list-row ${overdue ? "task-row-overdue" : ""}" data-task-id="${escapeAttr(task.id)}"
+                  onclick="openTaskFromRow(event,this.dataset.taskId,openTaskFromList)"
+                  style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
+                  <td class="col-title"><button class="task-title-btn" onclick="openTaskFromList('${task.id}')">${escapeHtml(task.title)}</button></td>
+                  <td>${escapeHtml(machinesById.get(task.machineId)?.name || t("filter_no_machine"))}</td>
+                  <td class="task-row-pending" colspan="${colWidths.length - 2}">${escapeHtml(machineGroupPic(task.machineGroup))} ${escapeHtml(task.notes || "")}</td>
+                </tr>`;
+              }).join("")}
             </tbody>
           </table>
         </div>

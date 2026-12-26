@@ -71,8 +71,10 @@ function focusedControl(app) {
   const index = row ? [...row.querySelectorAll(controls)].indexOf(control) : -1;
   const { selectionStart, selectionEnd, selectionDirection, scrollTop } = control;
   return () => {
+    const nextRow = row && !control.id ? app.querySelector(rowSelector) : null;
+    if (nextRow?.matches(".task-list-row")) fillTaskRow(nextRow);
     const next = control.id ? document.getElementById(control.id)
-      : app.querySelector(rowSelector)?.querySelectorAll(controls)[index];
+      : nextRow?.querySelectorAll(controls)[index];
     if (!next || next.type !== control.type || next.disabled) return;
     next.focus({ preventScroll: true });
     if (typeof selectionStart === "number") next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
@@ -148,6 +150,7 @@ function render() {
     taskList.scrollTop = taskScrollTop;
     taskList.scrollLeft = taskScrollLeft;
   }
+  setupTaskRows();
   const machineTab = document.getElementById("machine-tab-scroll");
   if (machineTab && previousMachineTab?.dataset.machine === machineTab.dataset.machine &&
       previousMachineTab.dataset.group === machineTab.dataset.group) {
