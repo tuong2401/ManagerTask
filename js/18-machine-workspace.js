@@ -75,6 +75,8 @@ const DRAWING_FOLDER_TYPES = {
   ],
   electrical: [{ key: "electrical", label: MACHINE_GROUPS.electrical }],
 };
+// Folder chứa file quản lý kỳ hạn hàng mua, dùng chung cho mọi máy. Đổi vị trí folder thì sửa ở đây.
+const PURCHASE_SCHEDULE_FOLDER = "Z:\\THIET_KE\\TK_DIEN\\List_Taz_Machine\\0.Quan_Ly_Hang_Mua";
 
 let selectedMachineId = null;
 let machineSearchQuery = "";
@@ -293,6 +295,22 @@ function machineFolderUrl(value) {
 function machineExplorerHref(path) {
   const encoded = Array.from(new TextEncoder().encode(path), (byte) => byte.toString(16).padStart(2, "0")).join("");
   return "managertask-folder://open/" + encoded;
+}
+
+// Nhận theo id của công việc có sẵn (kể cả khi đã đổi tên) hoặc theo tên nếu người dùng tự thêm.
+function isElectricalPurchaseTask(task) {
+  const { group, key, title } = MACHINE_DEFAULT_TASKS.find((item) =>
+    item.group === "purchasing" && item.key === "electrical-parts");
+  return task.machineGroup === group && (task.id === `${task.machineId}-${group}-${key}` ||
+    normalizeMachineSearch(task.title || "") === normalizeMachineSearch(title));
+}
+
+function renderPurchaseScheduleFolder(task) {
+  if (!isElectricalPurchaseTask(task)) return "";
+  return `<div class="purchase-schedule-folder">
+    <a class="drawing-folder-open" href="${machineExplorerHref(PURCHASE_SCHEDULE_FOLDER)}" title="${escapeAttr(PURCHASE_SCHEDULE_FOLDER)}"
+      draggable="false">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
+  </div>`;
 }
 
 async function saveWorkspaceMachine(event) {
@@ -954,6 +972,7 @@ function renderMachineTaskRows(items, group) {
       <td class="machine-title-cell"><button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
         onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button>
         ${group === "mechanical" && task.assembly ? `<div class="machine-meta">${machineText("Cụm", "Assembly")}: ${escapeHtml(task.assembly)}</div>` : ""}
+        ${renderPurchaseScheduleFolder(task)}
       </td>
       <td>${fixedPic ? `<span class="machine-fixed-pic">${escapeHtml(fixedPic)}</span>` : `<select aria-label="${t("col_pic")}" ${disabled}
         onchange="updateField(this.closest('tr').dataset.task,'assigneeId',this.value)">

@@ -1121,6 +1121,17 @@
   flex-basis: 100%;
 }
 
+.purchase-schedule-folder {
+  margin-top: 6px;
+}
+
+.machine-task-rows .purchase-schedule-folder > a {
+  display: inline-block;
+  padding: 3px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .drawing-folder-open {
   padding: 6px 12px;
   border: 1px solid var(--blue);
