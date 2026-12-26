@@ -10,6 +10,11 @@ const MACHINE_GROUPS = {
   meetings: ["Họp & trao đổi", "Meetings & discussion"],
   other: ["Công việc khác", "Other work"],
 };
+// Nhóm công việc do cả bộ phận phụ trách: PIC cố định, không chọn từng người.
+const MACHINE_GROUP_PICS = {
+  mechanicalLR: ["Bộ phận LR cơ khí", "Mechanical LR department"],
+  electricalLR: ["Bộ phận LR điện", "Electrical LR department"],
+};
 const MACHINE_DETAIL_TABS = {
   overview: ["Tổng quan", "Overview"],
   ...MACHINE_GROUPS,
@@ -121,6 +126,19 @@ function machineGroupLabel(key) {
   return labels ? machineText(...labels) : machineText("Chưa phân nhóm", "Uncategorized");
 }
 
+function machineGroupPic(group) {
+  return Object.hasOwn(MACHINE_GROUP_PICS, group || "") ? machineText(...MACHINE_GROUP_PICS[group]) : "";
+}
+
+function taskPicName(task) {
+  return machineGroupPic(task.machineGroup) || employeeById(task.assigneeId)?.name || t("unassigned");
+}
+
+// Người đã gán từ trước vẫn được lưu, nhưng không tính là PIC khi nhóm có PIC cố định.
+function isTaskPic(task, employeeId) {
+  return !machineGroupPic(task.machineGroup) && task.assigneeId === employeeId;
+}
+
 function machineTaskTypeOptions(machine) {
   if (machine && isQuoteMachine(machine)) {
     return Object.keys(MACHINE_QUOTE_GROUPS).map((group) =>
@@ -136,6 +154,15 @@ function updateMachineTaskTypeSelect(machineId) {
   const select = document.getElementById("f-machine-task-type");
   select.disabled = !machineId;
   select.innerHTML = machineTaskTypeOptions(machineById(machineId));
+  updateTaskFormPic(select.value);
+}
+
+function updateTaskFormPic(group) {
+  const fixedPic = machineGroupPic(group);
+  const fixedInput = document.getElementById("f-fixed-pic");
+  fixedInput.value = fixedPic;
+  fixedInput.hidden = !fixedPic;
+  document.getElementById("f-assignee").hidden = Boolean(fixedPic);
 }
 
 function machineTaskClassification(value, machine) {
@@ -224,7 +251,7 @@ async function saveMachineGroupTask(event) {
   const form = event.currentTarget;
   const fields = new FormData(form);
   const title = fields.get("title").trim();
-  const assigneeId = fields.get("assigneeId");
+  const assigneeId = fields.get("assigneeId") || "";
   if (!title || (assigneeId && employeeById(assigneeId)?.departmentId !== machine.departmentId)) {
     form.querySelector(".form-error").textContent =
       machineText("Nhập tên công việc và kiểm tra người phụ trách.", "Enter a task name and check the assignee.");
@@ -911,6 +938,7 @@ function renderMachineTaskRows(items, group) {
   if (showProgress) columns.push("col_progress");
   columns.push("col_notes");
   const members = deptEmployees(activeDeptId);
+  const fixedPic = machineGroupPic(group);
   const canMove = items.length > 1 && hasPermission("task:edit", activeDeptId);
   return `<div class="table-wrap"><table class="machine-task-rows">
     <thead><tr>${canMove ? `<th scope="col" aria-label="${machineText("Thứ tự", "Order")}"></th>` : ""}${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
@@ -927,11 +955,11 @@ function renderMachineTaskRows(items, group) {
         onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button>
         ${group === "mechanical" && task.assembly ? `<div class="machine-meta">${machineText("Cụm", "Assembly")}: ${escapeHtml(task.assembly)}</div>` : ""}
       </td>
-      <td><select aria-label="${t("col_pic")}" ${disabled}
+      <td>${fixedPic ? `<span class="machine-fixed-pic">${escapeHtml(fixedPic)}</span>` : `<select aria-label="${t("col_pic")}" ${disabled}
         onchange="updateField(this.closest('tr').dataset.task,'assigneeId',this.value)">
         <option value="">${t("unassigned")}</option>
         ${members.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === task.assigneeId ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
-      </select></td>
+      </select>`}</td>
       ${["startDate", "deadline"].map((field) => `<td>
         <input type="date" name="${field}" value="${escapeAttr(task[field] || "")}" ${disabled}
           aria-label="${t(field === "startDate" ? "excel_col_start" : "col_deadline")}"
@@ -954,14 +982,15 @@ function renderMachineTaskDraft(machine, group) {
   if (draft?.machineId !== machine.id || draft.group !== group ||
       !hasPermission("task:create", machine.departmentId)) return "";
   const people = deptEmployees(machine.departmentId);
+  const fixedPic = machineGroupPic(group);
   return `<form class="task-form machine-work-form" onsubmit="saveMachineGroupTask(event)">
     <div class="machine-fields">
       <label>${t("col_task")}<input id="machine-task-title" name="title" required></label>
       ${group === "mechanical" ? `<label>${machineText("Cụm", "Assembly")}<input name="assembly"></label>` : ""}
-      <label>${t("col_pic")}<select name="assigneeId">
+      <label>${t("col_pic")}${fixedPic ? `<input value="${escapeAttr(fixedPic)}" disabled>` : `<select name="assigneeId">
         <option value="">${t("unassigned")}</option>
         ${people.map((person) => `<option value="${escapeAttr(person.id)}">${escapeHtml(person.name)}</option>`).join("")}
-      </select></label>
+      </select>`}</label>
       <label>${t("col_start")}<input name="startDate" type="date"></label>
       <label>${t("col_end")}<input name="endDate" type="date"></label>
       <label>${t("col_deadline")}<input name="deadline" type="date"></label>

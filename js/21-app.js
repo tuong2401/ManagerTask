@@ -16,8 +16,75 @@ function renderSyncBar() {
     : "";
 }
 
+// Vẽ lại do dữ liệu nền (đồng bộ, lưu ghi chú/tiến độ): chờ tới khi không làm gián đoạn thao tác đang làm.
+let renderTimer = null;
+let pointerPressed = false;
+document.addEventListener("pointerdown", (event) => { pointerPressed = !event.target.closest("select"); }, true);
+document.addEventListener("pointermove", (event) => { if (!event.buttons) pointerPressed = false; }, true);
+for (const type of ["pointerup", "pointercancel"]) {
+  document.addEventListener(type, () => setTimeout(() => { pointerPressed = false; }), true);
+}
+// Ô trong bảng công việc được lưu ngay khi rời ô, nên không còn là chữ chưa lưu.
+document.addEventListener("change", ({ target }) => {
+  if (target.closest("tr[data-task], tr[data-task-id]") && "defaultValue" in target) target.defaultValue = target.value;
+});
+
+function hasUncommittedInput(control) {
+  if (control.matches("select")) {
+    const options = [...control.options];
+    const initial = options.findLastIndex((option) => option.defaultSelected);
+    return control.selectedIndex !== Math.max(initial, options.length ? 0 : -1);
+  }
+  if (["checkbox", "radio"].includes(control.type)) return control.checked !== control.defaultChecked;
+  return control.value !== control.defaultValue;
+}
+
+function isUserBusy() {
+  const app = document.getElementById("app");
+  const active = document.activeElement;
+  if (pointerPressed || document.body.classList.contains("reorder-active")) return true;
+  if (app.contains(active) && active.matches("input, textarea, select") && hasUncommittedInput(active)) return true;
+  // Danh sách chọn hoặc lịch đang mở (trình duyệt cũ không hỗ trợ :open thì bỏ qua).
+  if (CSS.supports("selector(:open)") && app.querySelector("select:open, input:open")) return true;
+  return [...app.querySelectorAll("form, .form, .task-form, .modal")].some((form) =>
+    [...form.querySelectorAll("input, textarea, select")].some(hasUncommittedInput));
+}
+
+function renderWhenIdle() {
+  if (renderTimer) return;
+  const attempt = () => {
+    if (isUserBusy()) renderTimer = setTimeout(attempt, 300);
+    else render();
+  };
+  renderTimer = setTimeout(attempt);
+}
+
+// Vị trí ô đang được chọn, để chọn lại sau khi vẽ lại trang.
+function focusedControl(app) {
+  const control = document.activeElement;
+  if (!app.contains(control) || !control.matches("input, textarea, select")) return null;
+  const controls = "input, textarea, select";
+  const row = control.closest("tr[data-task], tr[data-task-id]");
+  const rowSelector = row && (row.dataset.task
+    ? `tr[data-task="${CSS.escape(row.dataset.task)}"]` : `tr[data-task-id="${CSS.escape(row.dataset.taskId)}"]`);
+  if (!control.id && !row) return null;
+  const index = row ? [...row.querySelectorAll(controls)].indexOf(control) : -1;
+  const { selectionStart, selectionEnd, selectionDirection, scrollTop } = control;
+  return () => {
+    const next = control.id ? document.getElementById(control.id)
+      : app.querySelector(rowSelector)?.querySelectorAll(controls)[index];
+    if (!next || next.type !== control.type || next.disabled) return;
+    next.focus({ preventScroll: true });
+    if (typeof selectionStart === "number") next.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    next.scrollTop = scrollTop;
+  };
+}
+
 function render() {
   if (!loaded) return;
+  clearTimeout(renderTimer);
+  renderTimer = null;
+  updateHistoryListener();
   const dept = electricalDepartment();
   if (!LOGIN_ENABLED) {
     currentUser = {
@@ -60,6 +127,7 @@ function render() {
   }));
   app.classList.toggle("app-full-width", Boolean(currentUser && dept));
   app.classList.toggle("app-task-list", Boolean(currentUser && dept && deptTab === "tasks"));
+  const restoreFocus = focusedControl(app);
   app.innerHTML = html;
   const machinesList = document.getElementById("machine-search-results");
   if (machinesList && machinesList.dataset.editing === previousMachines?.dataset.editing) {
@@ -85,6 +153,7 @@ function render() {
       previousMachineTab.dataset.group === machineTab.dataset.group) {
     machineTab.scrollTop = machineTabScrollTop;
   }
+  restoreFocus?.();
 }
 
 /* ===================== INIT ===================== */

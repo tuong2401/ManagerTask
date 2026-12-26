@@ -57,6 +57,12 @@ trình duyệt) — không cần cài đặt gì thêm. Khi chưa cấu hình Fi
 (`js/01-config.js`), app tự chạy "chế độ xem thử" với dữ liệu mẫu.
 # Lịch sử thay đổi
 
-Nhật ký được lưu trong trường `changeHistory` của tài liệu Firestore `tcc/data`. Khi lưu, ứng dụng so sánh dữ liệu với phiên bản đã lưu và ghi nhật ký cùng lần cập nhật nếu có thay đổi.
+Mỗi lần lưu có thay đổi sẽ ghi một document `tcc/history-…` gồm `createdAt` và `entries`, trong cùng transaction với dữ liệu. Lịch sử cũ trong trường `changeHistory` của `tcc/data` được chuyển sang document `tcc/history-…` ở lần lưu đầu tiên.
 
-Nút **Xóa toàn bộ lịch sử** đặt trường `changeHistory` về danh sách rỗng sau khi xác nhận. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.
+Security Rules cần cho đọc và ghi mọi document trong collection `tcc`. Nếu Rules chỉ cho phép `tcc/data`, ứng dụng vẫn lưu được nhưng tiếp tục ghi lịch sử vào trường `changeHistory` như trước.
+
+# Lưu dữ liệu
+
+Khi lưu, ứng dụng chỉ áp dụng phần vừa sửa lên dữ liệu mới nhất trên server, nên hai người sửa hai chỗ khác nhau không ghi đè nhau. Nếu cùng sửa một trường của cùng một mục, lần lưu sau được giữ. Trường `revision` của `tcc/data` tăng sau mỗi lần lưu để bỏ qua dữ liệu đồng bộ tới trễ.
+
+Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đặt trường `changeHistory` về danh sách rỗng sau khi xác nhận. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.

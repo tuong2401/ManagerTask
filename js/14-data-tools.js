@@ -27,13 +27,12 @@ function exportExcel() {
   if (!dept) return;
   const scopedTasks = deptTasks(dept.id);
   const taskRows = scopedTasks.map((tItem) => {
-    const emp = employeeById(tItem.assigneeId);
     const dept = departmentById(tItem.departmentId);
     const mach = machineById(tItem.machineId);
     const row = {};
     row[t("excel_col_dept")] = dept ? dept.name : "";
     row[t("excel_col_task_name")] = tItem.title;
-    row[t("excel_col_pic")] = emp ? emp.name : t("unassigned");
+    row[t("excel_col_pic")] = taskPicName(tItem);
     row[t("excel_col_machine")] = mach ? mach.name : "";
     row[t("excel_col_priority")] = priorityInfo(tItem.priority).label;
     row[t("excel_col_status")] = statusInfo(tItem.status).label;
@@ -50,7 +49,7 @@ function exportExcel() {
     row[t("excel_col_emp_name")] = e.name;
     row[t("excel_col_role")] = e.role;
     row[t("excel_col_dept")] = departmentById(e.departmentId) ? departmentById(e.departmentId).name : "";
-    row[t("excel_col_task_count")] = scopedTasks.filter((task) => task.assigneeId === e.id).length;
+    row[t("excel_col_task_count")] = scopedTasks.filter((task) => isTaskPic(task, e.id)).length;
     return row;
   });
   const machineRows = deptMachines(dept.id).map((m) => {
