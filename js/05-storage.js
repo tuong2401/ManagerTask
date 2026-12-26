@@ -131,7 +131,7 @@ function initStorage() {
           accessLevel: e.accessLevel || (e.role && e.role.toLowerCase().includes("quản lý") ? "dept_manager" : "employee")
         }));
 
-        tasks = data.tasks || [];
+        tasks = (data.tasks || []).filter((task) => !isUnusedRetiredTask(task));
         leaveRequests = data.leaveRequests || [];
         machines = data.machines || [];
         changeHistory = data.changeHistory || [];

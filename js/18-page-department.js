@@ -72,7 +72,7 @@ function historyFieldLabel(field) {
     deadline: ["Deadline", "Deadline"], assigneeId: ["PIC", "PIC"], machineId: ["Máy", "Machine"],
     machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"], groupName: ["Tên nhóm", "Group name"],
     machineTestDate: ["Ngày Tachiai", "Tachiai date"], defaultTasksCreated: ["Tạo công việc có sẵn", "Default tasks added"],
-    testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"],
+    testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"], purchasingTasksCreated: ["Tạo công việc hàng mua có sẵn", "Default purchasing tasks added"],
     mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
@@ -92,6 +92,7 @@ function historyFieldLabel(field) {
 function historyValue(change, detail, side) {
   if (detail.hidden) return machineText("Đã ẩn", "Hidden");
   const value = detail[side];
+  if (change.type === "machines" && detail.field === "priority") return machinePriorityLabel(value);
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? machineText("Có", "Yes") : machineText("Không", "No");
   switch (detail.field) {

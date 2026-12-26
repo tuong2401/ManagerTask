@@ -136,7 +136,8 @@ body:has(.department-workspace) {
   flex-wrap: wrap;
 }
 .machine-list-heading .machine-search-input { margin-left: auto; flex: 0 1 340px; min-width: 0; }
-.machine-list-heading .machine-search-input + button { margin-left: 0; }
+.machine-list-heading .machine-search-input ~ button { margin-left: 0; }
+.machine-sort { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
 #app:has(.history-panel, .employee-dashboard, #machine-search-results) {
   height: 100dvh;
   padding-block: 16px 44px;
@@ -270,10 +271,14 @@ body:has(.department-workspace) {
   border-color: #409e97;
   box-shadow: 0 5px 16px #006e6424;
 }
+.department-workspace .machine-entry.machine-due-late { background: #ffd9d3; border-color: #e08d80; }
+.machine-entry.machine-due-late:hover { background: #ffcbc3; border-color: var(--red); }
+.department-workspace .machine-entry.machine-due-soon { background: #fff0a8; border-color: #dcb53c; }
+.machine-entry.machine-due-soon:hover { background: #ffe98a; border-color: var(--amber); }
 .machine-entry .machine-entry-open:hover { background: transparent; }
 .machine-entry .machine-name { font-size: 16px; color: #064e4a; }
 .machine-entry .machine-meta { color: #465f70; line-height: 1.55; overflow-wrap: anywhere; }
-.machine-entry .machine-entry-footer { border-top: 1px solid #d5e6ea; padding-top: 10px; }
+.machine-entry .machine-entry-footer { border-top: 1px solid #d5e6ea; padding-top: 10px; flex-wrap: wrap; }
 .machine-entry progress { accent-color: var(--ocean); }
 .machine-detail-header .machine-picker { border-color: #a3c7c8; border-radius: 9px; }
 .machine-detail-layout .machine-group-tabs { box-shadow: 0 2px 8px #16445512; }
@@ -286,7 +291,7 @@ body:has(.department-workspace) {
 }
 @media (max-width: 640px) {
   .machine-list-heading .machine-search-input { order: 3; flex: 1 1 100%; width: 100%; }
-  .machine-list-heading .machine-search-input + button { margin-left: auto; }
+  .machine-list-heading .machine-search-input ~ button { margin-left: auto; }
   .employee-dashboard .cal-legend { flex-wrap: wrap; }
 }
 
