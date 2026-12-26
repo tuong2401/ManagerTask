@@ -134,29 +134,34 @@ function historyTargets(dept) {
   };
 }
 
+// Mở tab chứa công việc và đánh dấu dòng của công việc đó.
+function openTaskLocation(id) {
+  const task = taskById(id);
+  if (task?.departmentId !== activeDeptId) return;
+  let target;
+  const machine = machineById(task.machineId);
+  if (machine?.departmentId === activeDeptId && isMachineStageTask(machine, task)) {
+    deptTab = "machines";
+    selectWorkspaceMachine(task.machineId);
+    const group = machineTaskGroups(machine).includes(task.machineGroup) ? task.machineGroup : "other";
+    setMachineDetailTab(group);
+    target = document.getElementById("machine-task-" + id);
+  } else {
+    openTaskSummary("total");
+    target = document.querySelector('.task-list-row[data-task-id="' + CSS.escape(id) + '"]');
+  }
+  if (target) {
+    target.tabIndex = -1;
+    target.classList.add("history-destination");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+  }
+}
+
 function openHistoryTarget(row) {
   const { type, id, field } = row.dataset;
   if (type === "tasks") {
-    const task = taskById(id);
-    if (task?.departmentId !== activeDeptId) return;
-    let target;
-    const machine = machineById(task.machineId);
-    if (machine?.departmentId === activeDeptId && isMachineStageTask(machine, task)) {
-      deptTab = "machines";
-      selectWorkspaceMachine(task.machineId);
-      const group = machineTaskGroups(machine).includes(task.machineGroup) ? task.machineGroup : "other";
-      setMachineDetailTab(group);
-      target = document.getElementById("machine-task-" + id);
-    } else {
-      openTaskSummary("total");
-      target = document.querySelector('.task-list-row[data-task-id="' + CSS.escape(id) + '"]');
-    }
-    if (target) {
-      target.tabIndex = -1;
-      target.classList.add("history-destination");
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: "center" });
-    }
+    openTaskLocation(id);
     return;
   }
   if (type === "machines") {
