@@ -239,6 +239,8 @@
   table.tasks tbody tr:nth-child(odd) { background: var(--panel-3); }
   table.tasks tbody tr:hover { background: var(--blue-soft); }
   table.tasks .task-list-row { cursor: pointer; }
+  /* Dòng chưa vẽ ô nhập (xem setupTaskRows): giữ đúng chiều cao, chữ chỉ để tìm bằng Ctrl+F. */
+  table.tasks .task-row-pending { box-sizing: border-box; height: var(--task-row-height); color: transparent; white-space: nowrap; }
   table.tasks tbody tr.task-row-overdue { background: #fff1ee; }
   table.tasks tbody tr.task-row-overdue:hover { background: #ffe4de; }
   table.tasks tr.task-row-overdue .col-title { box-shadow: inset 4px 0 var(--red); }

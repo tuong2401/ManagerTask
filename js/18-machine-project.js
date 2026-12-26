@@ -1,6 +1,6 @@
 function projectTaskTitle(task) {
   return `<button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
-    onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button>`;
+    onclick="openTaskLocation(this.dataset.task)">${escapeHtml(task.title)}</button>`;
 }
 
 function renderMachineTaskHeading(machine, canCreate) {
