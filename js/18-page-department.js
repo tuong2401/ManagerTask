@@ -72,7 +72,7 @@ function historyFieldLabel(field) {
     deadline: ["Deadline", "Deadline"], assigneeId: ["PIC", "PIC"], machineId: ["Máy", "Machine"],
     machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"], groupName: ["Tên nhóm", "Group name"],
     machineTestDate: ["Ngày Tachiai", "Tachiai date"], defaultTasksCreated: ["Tạo công việc có sẵn", "Default tasks added"],
-    testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"],
+    testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"], purchasingTasksCreated: ["Tạo công việc hàng mua có sẵn", "Default purchasing tasks added"],
     mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
@@ -92,6 +92,7 @@ function historyFieldLabel(field) {
 function historyValue(change, detail, side) {
   if (detail.hidden) return machineText("Đã ẩn", "Hidden");
   const value = detail[side];
+  if (change.type === "machines" && detail.field === "priority") return machinePriorityLabel(value);
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? machineText("Có", "Yes") : machineText("Không", "No");
   switch (detail.field) {
@@ -220,13 +221,17 @@ function renderChangeHistory(dept) {
       <h2>${machineText("Lịch sử thay đổi", "Change history")}</h2>
       ${canClearChangeHistory() ? `<button type="button" class="machine-late" onclick="clearChangeHistory()" ${clearingChangeHistory ? "disabled" : ""}>${machineText("Xóa toàn bộ lịch sử", "Clear all history")}</button>` : ""}
     </div>
+    ${historyError ? `<div class="sync-error" role="alert">${machineText("Không tải được lịch sử thay đổi. Kiểm tra kết nối và Security Rules.", "Could not load the change history. Check the connection and Security Rules.")}</div>` : ""}
     ${rows.length ? `<div class="table-wrap history-scroll" tabindex="0" role="region"
       aria-label="${machineText("Lịch sử thay đổi", "Change history")}"><table class="machine-task-rows">
       <thead><tr>${[["Thời gian", "Time"], ["Thao tác", "Action"], ["Nội dung", "Item"], ["Trường", "Field"],
         ["Trước", "Before"], ["Sau", "After"], ["Người thực hiện", "Changed by"]]
         .map(([vi, en]) => `<th scope="col">${machineText(vi, en)}</th>`).join("")}</tr></thead>
       <tbody>${rows.join("")}</tbody>
-    </table></div>` : `<div class="empty-table">${machineText("Chưa có lịch sử thay đổi.", "No change history yet.")}</div>`}
+    </table></div>` : historyError ? "" : `<div class="empty-table">${historyLoading
+      ? machineText("Đang tải lịch sử...", "Loading history...")
+      : machineText("Chưa có lịch sử thay đổi.", "No change history yet.")}</div>`}
+    ${historyHasMore ? `<button type="button" onclick="showMoreHistory()">${machineText("Xem lịch sử cũ hơn", "Show older history")}</button>` : ""}
   </section>`;
 }
 
@@ -481,7 +486,7 @@ function renderDeptTasksTab(dept) {
   const priorityRank = (task) => priorityOrder.get(task.priority) ?? priorityOrder.get("medium");
   const visibleTasks = allDeptTasks.filter((task) => {
     if (!TASK_SUMMARY_FILTERS[taskSummaryFilter].matches(task)) return false;
-    if (filterId && task.assigneeId !== filterId) return false;
+    if (filterId && !isTaskPic(task, filterId)) return false;
     if (machineFilter === "__none__") return !machinesById.has(task.machineId);
     return !machineFilter || task.machineId === machineFilter;
   }).sort((a, b) => priorityRank(a) - priorityRank(b));
@@ -537,6 +542,7 @@ function renderDeptTasksTab(dept) {
               <select id="f-assignee" style="width:100%"><option value="">${t("form_choose")}</option>
                 ${emps.map((e) => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("")}
               </select>
+              <input id="f-fixed-pic" aria-label="${t("form_pic")}" style="width:100%" disabled hidden>
             </div>
             <div><label class="field-label">${t("form_priority")}</label>
               <select id="f-priority" style="width:100%">
@@ -552,7 +558,7 @@ function renderDeptTasksTab(dept) {
             </div>
             ${isOfficeDept(dept) ? "" : `<div>
               <label class="field-label" for="f-machine-task-type">${machineText("Loại công việc của máy", "Machine task type")}</label>
-              <select id="f-machine-task-type" style="width:100%" disabled>${machineTaskTypeOptions()}</select>
+              <select id="f-machine-task-type" style="width:100%" onchange="updateTaskFormPic(this.value)" disabled>${machineTaskTypeOptions()}</select>
             </div>`}
             <div><label class="field-label">${t("form_notes")}</label><textarea id="f-notes" placeholder="${t("form_notes_placeholder")}"></textarea></div>
           </div>
@@ -590,6 +596,7 @@ function renderDeptTasksTab(dept) {
               ${visibleTasks
                 .map((task) => {
                   const emp = employeeById(task.assigneeId);
+                  const fixedPic = machineGroupPic(task.machineGroup);
                   const overdue = isOverdue(task);
                   const prio = priorityInfo(task.priority);
                   const st = statusInfo(task.status);
@@ -608,11 +615,11 @@ function renderDeptTasksTab(dept) {
                     <td class="col-title"><button class="task-title-btn" onclick="openTaskModal('${task.id}')">${escapeHtml(task.title)}</button></td>
                     <td>${escapeHtml(machinesById.get(task.machineId)?.name || t("filter_no_machine"))}</td>
                     <td class="col-assignee">
-                      <select class="task-pic-select" aria-label="${t("col_pic")}" ${isManager && canEdit ? "" : "disabled"}
+                      ${fixedPic ? escapeHtml(fixedPic) : `<select class="task-pic-select" aria-label="${t("col_pic")}" ${isManager && canEdit ? "" : "disabled"}
                         onchange="updateField(this.closest('tr').dataset.taskId,'assigneeId',this.value)">
                         <option value="">${t("unassigned")}</option>
                         ${emps.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === emp?.id ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
-                      </select>
+                      </select>`}
                     </td>
                     <td><select class="status-select priority-select"
                       aria-label="${t("col_priority")}" style="color:var(--${prio.color});border-color:var(--${prio.color})"

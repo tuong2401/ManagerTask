@@ -16,19 +16,20 @@ async function addTask() {
     return;
   }
   const title = document.getElementById("f-title").value.trim();
-  const assignee = document.getElementById("f-assignee").value;
   const priority = document.getElementById("f-priority").value;
   const machineId = document.getElementById("f-machine").value;
   const category = machineId
     ? machineTaskClassification(document.getElementById("f-machine-task-type")?.value || "other", machineById(machineId))
     : { machineGroup: "", mechanicalSection: "" };
+  const fixedPic = machineGroupPic(category?.machineGroup);
+  const assignee = fixedPic ? "" : document.getElementById("f-assignee").value;
   const startDate = document.getElementById("f-start").value;
   const endDate = document.getElementById("f-end").value;
   const deadline = document.getElementById("f-deadline").value;
   const notes = document.getElementById("f-notes").value.trim();
   const errEl = document.getElementById("f-error");
   if (!category || (machineId && machineById(machineId)?.departmentId !== activeDeptId)) return;
-  if (!title || (!assignee && !category.mechanicalSection)) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
+  if (!title || (!assignee && !fixedPic && !category.mechanicalSection)) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
   appendTask({ title, assigneeId: assignee, departmentId: activeDeptId, machineId, ...category, priority, startDate, endDate, deadline, notes });
   showTaskForm = false;
   render();
@@ -116,7 +117,8 @@ async function updateField(id, field, value) {
   if (field === "assigneeId" && value && employeeById(value)?.departmentId !== t.departmentId) return;
   if (field === "status") applyTaskStatus(t, value);
   else t[field] = field === "assembly" ? value.trim() : value;
-  render();
+  if (field === "notes") renderWhenIdle();
+  else render();
   await saveData();
 }
 function toggleFilter(id) { filterId = filterId === id ? null : id; render(); }
@@ -147,7 +149,7 @@ async function updateTaskProgress(id, value) {
     return;
   }
   applyTaskProgress(task, progress);
-  render();
+  renderWhenIdle();
   await saveData();
 }
 
@@ -181,7 +183,8 @@ async function saveTaskModal(id) {
   if (canEditTask(t)) {
     if (hasPermission('task:edit')) {
       t.title = document.getElementById("m-title").value.trim() || t.title;
-      t.assigneeId = document.getElementById("m-assignee").value;
+      const assigneeEl = document.getElementById("m-assignee");
+      if (assigneeEl) t.assigneeId = assigneeEl.value;
       const machineId = document.getElementById("m-machine").value;
       const assemblyEl = document.getElementById("m-assembly");
       if (assemblyEl) t.assembly = assemblyEl.value.trim();

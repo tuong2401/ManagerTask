@@ -43,7 +43,7 @@ function renderTasksDueToday(tasks) {
       ${dueToday.map((task) => `
         <button type="button" class="dashboard-due-today-item">
           <span><strong>${escapeHtml(task.title)}</strong>
-            <span class="machine-meta">${escapeHtml(employeeById(task.assigneeId)?.name || t("unassigned"))}</span>
+            <span class="machine-meta">${escapeHtml(taskPicName(task))}</span>
           </span>
           <span class="badge mono">${statusInfo(task.status).label}</span>
         </button>`).join("") || dashboardEmpty("clipboard", machineText("Không có công việc cần hoàn thành hôm nay.", "No tasks due today."))}

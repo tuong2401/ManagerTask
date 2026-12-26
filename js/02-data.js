@@ -8,7 +8,7 @@
    employees:   {id, code, name, role, password, departmentId, color}
    tasks:       {id, title, assigneeId, departmentId, machineId, priority, status, startDate, endDate, deadline, notes}
    leaveRequests:{id, employeeId, departmentId, fromDate, toDate, reason, status}
-   machines:    {id, departmentId, name, deliveryDate, spec, completed}
+   machines:    {id, departmentId, name, deliveryDate, priority, spec, completed}
    ======================================================= */
 const PALETTE = ["blue", "teal", "green", "amber", "red", "purple"];
 const STATUS_OPTS = [

@@ -94,6 +94,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     [machineText("Mã quản lý Facility", "Facility management code"), machineFaCode(machine)],
     [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
     [machineText("Trạng thái dự án", "Project status"), machineText(...MACHINE_SCHEDULE_STATUSES[overall.status].label)],
+    [machineText("Độ ưu tiên", "Priority"), machinePriorityLabel(machine.priority)],
     ["Option", machineOptions(machine).join(", ")],
     [machineText("Tên nhóm", "Group name"), machine.groupName],
   ];

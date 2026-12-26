@@ -22,8 +22,15 @@ async function clearChangeHistory() {
   render();
   try {
     if (IS_CONFIGURED) {
+      try {
+        await deleteCollectionHistory();
+      } catch (e) {
+        if (e.code !== "permission-denied" || !(historyInDocument || historyError)) throw e;
+      }
       await db.collection("tcc").doc("data").update({ changeHistory: [] });
     }
+    documentHistory = [];
+    collectionHistory = [];
     changeHistory = [];
   } catch {
     alert(machineText("Chưa xóa được toàn bộ lịch sử. Vui lòng thử lại.", "Could not delete all change history. Try again."));
@@ -96,21 +103,143 @@ function currentStorageData() {
   return { departments, employees, tasks, leaveRequests, machines };
 }
 
-function applyElectricalRoster(dept) {
-  const members = electricalEmployees(dept.id, employees.filter((e) => e.departmentId === dept.id));
-  employees = [...employees.filter((e) => e.departmentId !== dept.id), ...members];
+// Dữ liệu trên server đã chuẩn hóa ở lần đồng bộ gần nhất. So với bản này để biết phần nào người dùng vừa sửa.
+let serverData = null;
+let serverRevision = 0;
+// Snapshot tới trong lúc đang lưu được giữ lại, lưu xong mới xử lý.
+let heldSnapshot = null;
+let runningSave = null;
+let queuedSave = null;
+
+const uniqueIdList = (value) => Array.isArray(value) && value.every((item) => item?.id) &&
+  new Set(value.map((item) => item.id)).size === value.length;
+const isPlainObject = (value) => Boolean(value) && Object.getPrototypeOf(value) === Object.prototype;
+
+// Gộp 3 bên: áp dụng những gì local đã đổi so với base lên remote, phần còn lại giữ theo remote.
+function mergeChanges(base, local, remote) {
+  const localJson = historyComparable(local);
+  const baseJson = historyComparable(base);
+  const remoteJson = historyComparable(remote);
+  if (localJson === remoteJson || baseJson === remoteJson) return local;
+  if (localJson === baseJson) return remote;
+  if ([base, local, remote].every(isPlainObject)) {
+    const merged = {};
+    for (const key of new Set([...Object.keys(remote), ...Object.keys(local)])) {
+      const value = mergeChanges(base[key], local[key], remote[key]);
+      if (value !== undefined) merged[key] = value;
+    }
+    return merged;
+  }
+  if ([base, local, remote].every(uniqueIdList)) return mergeLists(base, local, remote);
+  return local;
+}
+
+function mergeLists(base, local, remote) {
+  const baseById = new Map(base.map((item) => [item.id, item]));
+  const localById = new Map(local.map((item) => [item.id, item]));
+  const remoteById = new Map(remote.map((item) => [item.id, item]));
+  const merged = new Map();
+  for (const item of remote) {
+    const old = baseById.get(item.id);
+    const mine = localById.get(item.id);
+    if (!old) merged.set(item.id, item);
+    else if (mine) merged.set(item.id, mergeChanges(old, mine, item));
+  }
+  // Mục đã bị người khác xóa thì không tạo lại, chỉ thêm mục mới của local.
+  for (const item of local) {
+    if (!baseById.has(item.id) && !remoteById.has(item.id)) merged.set(item.id, item);
+  }
+  const reordered = local.filter((item) => baseById.has(item.id)).map((item) => item.id).join() !==
+    base.filter((item) => localById.has(item.id)).map((item) => item.id).join();
+  const [first, second] = reordered ? [local, remote] : [remote, local];
+  const order = first.map((item) => item.id).filter((id) => merged.has(id));
+  const placed = new Set(order);
+  second.forEach((item, index) => {
+    if (!merged.has(item.id) || placed.has(item.id)) return;
+    // Đặt ngay sau mục đứng trước nó trong danh sách gốc.
+    order.splice(index ? order.indexOf(second[index - 1].id) + 1 || order.length : 0, 0, item.id);
+    placed.add(item.id);
+  });
+  return order.map((id) => merged.get(id));
+}
+
+function applyElectricalRoster(data, dept) {
+  const members = electricalEmployees(dept.id, data.employees.filter((e) => e.departmentId === dept.id));
   const memberIds = new Set(members.map((e) => e.id));
-  tasks = tasks.map((task) => task.departmentId === dept.id && task.assigneeId && !memberIds.has(task.assigneeId)
+  data.employees = [...data.employees.filter((e) => e.departmentId !== dept.id), ...members];
+  data.tasks = data.tasks.map((task) => task.departmentId === dept.id && task.assigneeId && !memberIds.has(task.assigneeId)
     ? { ...task, assigneeId: "" } : task);
+}
+
+function normalizeStorageData(raw) {
+  const data = {
+    departments: (raw.departments || seedDepartments).map((d) => ({
+      ...d,
+      type: d.type || ((d.name || "").toLowerCase().includes("kế toán") ? "office" : "tech"),
+      hasMachine: d.hasMachine !== undefined ? d.hasMachine : !((d.name || "").toLowerCase().includes("kế toán"))
+    })),
+    employees: (raw.employees || []).map((e) => ({
+      ...e,
+      accessLevel: e.accessLevel || (e.role && e.role.toLowerCase().includes("quản lý") ? "dept_manager" : "employee")
+    })),
+    tasks: (raw.tasks || []).filter((task) => !isUnusedRetiredTask(task)),
+    leaveRequests: raw.leaveRequests || [],
+    machines: raw.machines || [],
+    leaveSignatures: raw.leaveSignatures || [],
+  };
+  const dept = electricalDepartment(data.departments);
+  if (dept && !raw.electricalRosterApplied) applyElectricalRoster(data, dept);
+  else if (dept && raw.electricalRosterApplied === true) {
+    const leads = electricalEmployees(dept.id, data.employees.filter((e) => e.departmentId === dept.id)).slice(0, 2);
+    data.employees = [...leads, ...data.employees.filter((employee) =>
+      employee.departmentId !== dept.id || !leads.some((lead) => lead.code === String(employee.code).trim()))];
+  }
+  return data;
+}
+
+function seedStorageData() {
+  return structuredClone({
+    departments: seedDepartments, employees: seedEmployees, tasks: seedTasks,
+    leaveRequests: seedLeaves, machines: seedMachines,
+  });
+}
+
+function syncedData() {
+  return { ...currentStorageData(), leaveSignatures };
+}
+
+function setSyncedData(data) {
+  ({ departments, employees, tasks, leaveRequests, machines, leaveSignatures } = data);
+}
+
+function hasUnsavedChanges() {
+  return Boolean(serverData) && historyComparable(syncedData()) !== historyComparable(serverData);
+}
+
+function applySnapshot(raw) {
+  // Bản cũ hơn lần vừa lưu: bỏ qua, nếu không chữ vừa nhập sẽ mất rồi hiện lại.
+  if (serverData && (raw.revision || 0) < serverRevision) return;
+  const remote = normalizeStorageData(raw);
+  const before = historyComparable(syncedData());
+  const previousError = syncError;
+  const firstLoad = !loaded || !serverData;
+  setSyncedData(serverData ? mergeChanges(serverData, syncedData(), remote) : remote);
+  serverData = structuredClone(remote);
+  serverRevision = raw.revision || 0;
+  documentHistory = raw.changeHistory || [];
+  updateChangeHistory();
+  loaded = true;
+  lastSync = new Date();
+  // Còn thay đổi chưa lưu được thì giữ thông báo lỗi.
+  if (!hasUnsavedChanges()) syncError = "";
+  if (firstLoad) render();
+  else if (before !== historyComparable(syncedData()) || deptTab === "history") renderWhenIdle();
+  else if (previousError !== syncError) renderSyncBar();
 }
 
 function initStorage() {
   if (!IS_CONFIGURED) {
-    departments = seedDepartments.slice();
-    employees = seedEmployees.slice();
-    tasks = seedTasks.slice();
-    leaveRequests = seedLeaves.slice();
-    machines = seedMachines.slice();
+    setSyncedData({ ...seedStorageData(), leaveSignatures: [] });
     demoHistoryBaseline = structuredClone(currentStorageData());
     loaded = true;
     render();
@@ -119,84 +248,143 @@ function initStorage() {
   const docRef = db.collection("tcc").doc("data");
   docRef.onSnapshot(
     (snap) => {
-      if (snap.exists) {
-        const data = snap.data();
-        departments = (data.departments || seedDepartments.slice()).map((d) => ({
-          ...d,
-          type: d.type || ((d.name || "").toLowerCase().includes("kế toán") ? "office" : "tech"),
-          hasMachine: d.hasMachine !== undefined ? d.hasMachine : !((d.name || "").toLowerCase().includes("kế toán"))
-        }));
-        employees = (data.employees || []).map((e) => ({
-          ...e,
-          accessLevel: e.accessLevel || (e.role && e.role.toLowerCase().includes("quản lý") ? "dept_manager" : "employee")
-        }));
-
-        tasks = data.tasks || [];
-        leaveRequests = data.leaveRequests || [];
-        machines = data.machines || [];
-        changeHistory = data.changeHistory || [];
-        leaveSignatures = data.leaveSignatures || [];
-        const dept = electricalDepartment();
-        if (dept && !data.electricalRosterApplied) applyElectricalRoster(dept);
-        else if (dept && data.electricalRosterApplied === true) {
-          const leads = electricalEmployees(dept.id, deptEmployees(dept.id)).slice(0, 2);
-          employees = [...leads, ...employees.filter((employee) =>
-            employee.departmentId !== dept.id || !leads.some((lead) => lead.code === String(employee.code).trim()))];
-        }
-      } else {
-        changeHistory = [];
-        leaveSignatures = [];
-        departments = seedDepartments.slice();
-        employees = seedEmployees.slice();
-        tasks = seedTasks.slice();
-        leaveRequests = seedLeaves.slice();
-        machines = seedMachines.slice();
-        docRef.set({ departments, employees, tasks, leaveRequests, machines, electricalRosterApplied: 2 }).catch(() => {});
+      if (!snap.exists) {
+        // Mất mạng lúc mở app cũng báo "không có dữ liệu". Chỉ tạo dữ liệu mẫu khi server xác nhận chưa có.
+        if (snap.metadata.fromCache) return;
+        const data = { ...seedStorageData(), electricalRosterApplied: 2 };
+        docRef.set(data).catch(() => {});
+        serverData = null;
+        applySnapshot(data);
+        return;
       }
-      loaded = true; syncing = false; syncError = ""; lastSync = new Date();
-      render();
+      if (runningSave) heldSnapshot = snap.data();
+      else applySnapshot(snap.data());
     },
     (err) => {
       syncError = err.code === "permission-denied"
         ? "Không có quyền truy cập Firestore - kiểm tra lại Security Rules."
         : "Mất kết nối tới Firestore.";
-      loaded = true; syncing = false; render();
+      if (loaded) renderSyncBar();
+      else { loaded = true; render(); }
     }
   );
 }
-async function saveData() {
-  const data = structuredClone(currentStorageData());
-  const usedSignatures = new Set(data.leaveRequests.map((leave) => leave.signatureId));
-  const signatures = leaveSignatures.filter((signature) => usedSignatures.has(signature.id));
-  const createdAt = new Date();
-  const actor = LOGIN_ENABLED ? currentUser?.name || "" : "";
-  if (!IS_CONFIGURED) {
-    const changes = collectChanges(demoHistoryBaseline || {}, data);
-    demoHistoryBaseline = data;
-    if (changes.length) {
-      changeHistory.push({ actor, changes, createdAt: +createdAt });
-      if (deptTab === "history") render();
-    }
+
+/* ===================== LỊCH SỬ THAY ĐỔI ===================== */
+// Mỗi lần lưu ghi một document riêng trong collection "tcc" để document "data" không phình to.
+// createdAt chỉ có ở document lịch sử, nên sắp xếp theo trường này sẽ không lấy document "data".
+const HISTORY_PAGE_SIZE = 300;
+let historyLimit = HISTORY_PAGE_SIZE;
+let documentHistory = [];     // lịch sử còn nằm trong document "data"
+let collectionHistory = [];
+let historyHasMore = false;
+let historyLoading = false;
+let historyError = false;
+let stopHistoryListener = null;
+// true khi Security Rules không cho ghi document lịch sử: tạm ghi vào document "data" như trước.
+let historyInDocument = false;
+
+function historyQuery() {
+  return db.collection("tcc").orderBy("createdAt", "desc");
+}
+
+function updateChangeHistory() {
+  changeHistory = [...documentHistory, ...collectionHistory];
+}
+
+// Chỉ tải lịch sử khi tab Lịch sử thay đổi đang mở.
+function updateHistoryListener() {
+  if (!IS_CONFIGURED) return;
+  if (deptTab !== "history") {
+    stopHistoryListener?.();
+    stopHistoryListener = null;
     return;
   }
-  syncing = true; syncError = "";
-  renderSyncBar();
+  if (stopHistoryListener) return;
+  historyLoading = true;
+  historyError = false;
+  stopHistoryListener = historyQuery().limit(historyLimit).onSnapshot((snap) => {
+    collectionHistory = snap.docs.flatMap((doc) => doc.data().entries || []);
+    historyHasMore = snap.size === historyLimit;
+    historyLoading = false;
+    updateChangeHistory();
+    renderWhenIdle();
+  }, () => {
+    historyLoading = false;
+    historyError = true;
+    renderWhenIdle();
+  });
+}
+
+function showMoreHistory() {
+  historyLimit += HISTORY_PAGE_SIZE;
+  stopHistoryListener?.();
+  stopHistoryListener = null;
+  render();
+}
+
+async function deleteCollectionHistory() {
+  for (;;) {
+    const page = await historyQuery().limit(400).get({ source: "server" });
+    if (page.empty) return;
+    const batch = db.batch();
+    page.docs.forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+  }
+}
+
+window.addEventListener("online", () => { if (hasUnsavedChanges()) saveData(); });
+
+/* ===================== LƯU DỮ LIỆU ===================== */
+// Mỗi lúc chỉ có một lần lưu chạy. Sửa tiếp trong khi đang lưu thì gom vào một lần lưu kế tiếp.
+function saveData() {
+  if (!IS_CONFIGURED) return saveDemoData();
+  if (!runningSave) {
+    runningSave = writeChanges().finally(() => { runningSave = null; });
+    return runningSave;
+  }
+  queuedSave ??= runningSave.then(() => {
+    queuedSave = null;
+    return saveData();
+  });
+  return queuedSave;
+}
+
+async function saveDemoData() {
+  const data = structuredClone(currentStorageData());
+  const changes = collectChanges(demoHistoryBaseline || {}, data);
+  demoHistoryBaseline = data;
+  if (changes.length) {
+    changeHistory.push({ actor: LOGIN_ENABLED ? currentUser?.name || "" : "", changes, createdAt: Date.now() });
+    if (deptTab === "history") render();
+  }
+}
+
+async function writeChanges() {
+  if (!serverData) {
+    syncError = "Chưa tải được dữ liệu từ Firestore nên chưa thể lưu.";
+    renderSyncBar();
+    return false;
+  }
+  const base = serverData;
+  const local = structuredClone(syncedData());
+  syncing = true;
+  let saved = null;
   try {
-    const docRef = db.collection("tcc").doc("data");
-    await db.runTransaction(async (transaction) => {
-      const snapshot = await transaction.get(docRef);
-      const previous = snapshot.data() || {};
-      const changes = collectChanges(previous, data);
-      if (changes.length) {
-        transaction.set(docRef, {
-          ...data, leaveSignatures: signatures, electricalRosterApplied: 2,
-          changeHistory: [...(previous.changeHistory || []), { actor, changes, createdAt: +createdAt }],
-        }, { merge: true });
-      } else if (previous.electricalRosterApplied !== 2 || Object.keys(data).some((key) => historyComparable(previous[key]) !== historyComparable(data[key]))) {
-        // Reordering rows changes the saved list without editing individual fields.
-        transaction.set(docRef, { ...data, leaveSignatures: signatures, electricalRosterApplied: 2 }, { merge: true });
+    try {
+      saved = await commitChanges(base, local);
+    } catch (e) {
+      if (e.code !== "permission-denied" || historyInDocument) throw e;
+      historyInDocument = true;
+      try {
+        saved = await commitChanges(base, local);
+      } catch (error) {
+        historyInDocument = false;
+        throw error;
       }
-    });
+      console.warn("Security Rules chưa cho ghi lịch sử thành document riêng trong collection tcc.");
+    }
+    syncError = "";
     lastSync = new Date();
   } catch (e) {
     syncError = e.code === "permission-denied"
@@ -204,6 +392,54 @@ async function saveData() {
       : "Lưu dữ liệu thất bại, vui lòng thử lại.";
   }
   syncing = false;
+  if (saved) {
+    const before = historyComparable(syncedData());
+    // Giữ những gì người dùng sửa thêm trong lúc đang lưu.
+    setSyncedData(mergeChanges(local, syncedData(), saved.data));
+    serverData = structuredClone(saved.data);
+    serverRevision = saved.revision;
+    if (before !== historyComparable(syncedData())) renderWhenIdle();
+  }
+  const snapshot = heldSnapshot;
+  heldSnapshot = null;
+  if (snapshot) applySnapshot(snapshot);
   renderSyncBar();
-  return !syncError;
+  return Boolean(saved);
+}
+
+function commitChanges(base, local) {
+  const docRef = db.collection("tcc").doc("data");
+  const createdAt = Date.now();
+  const actor = LOGIN_ENABLED ? currentUser?.name || "" : "";
+  return db.runTransaction(async (transaction) => {
+    const raw = (await transaction.get(docRef)).data() || {};
+    const data = structuredClone(mergeChanges(base, local, normalizeStorageData(raw)));
+    const usedSignatures = new Set(data.leaveRequests.map((leave) => leave.signatureId));
+    data.leaveSignatures = data.leaveSignatures.filter((signature) => usedSignatures.has(signature.id));
+    const { leaveSignatures: signatures, ...records } = data;
+    const changes = collectChanges(raw, records);
+    // Chỉ ghi những danh sách thực sự thay đổi, kể cả khi chỉ đổi thứ tự.
+    const update = Object.fromEntries(Object.entries(data)
+      .filter(([key, value]) => historyComparable(raw[key]) !== historyComparable(value)));
+    if (raw.electricalRosterApplied !== 2) update.electricalRosterApplied = 2;
+    const oldHistory = raw.changeHistory || [];
+    const entry = { actor, changes, createdAt };
+    if (historyInDocument) {
+      if (changes.length) update.changeHistory = [...oldHistory, entry];
+    } else {
+      const newHistoryRef = () => db.collection("tcc").doc("history-" + db.collection("tcc").doc().id);
+      // Chuyển lịch sử cũ ra khỏi document "data" trong cùng transaction nên không bị mất giữa chừng.
+      if (oldHistory.length) {
+        transaction.set(newHistoryRef(), { createdAt: oldHistory.at(-1).createdAt || createdAt, entries: oldHistory });
+        update.changeHistory = [];
+      }
+      if (changes.length) transaction.set(newHistoryRef(), { createdAt, entries: [entry] });
+    }
+    let revision = raw.revision || 0;
+    if (Object.keys(update).length) {
+      revision += 1;
+      transaction.set(docRef, { ...update, revision }, { merge: true });
+    }
+    return { data, revision };
+  });
 }

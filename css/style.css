@@ -725,6 +725,10 @@
   box-sizing: border-box;
 }
 
+.machine-task-rows .machine-fixed-pic {
+  font-size: 13px;
+}
+
 .machine-task-rows select.status-select {
   min-width: 190px;
 }

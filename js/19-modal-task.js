@@ -20,6 +20,7 @@ function renderTaskModal() {
   const canChangeStatus = canChangeTaskStatus(currentTask, currentTask.status);
   const availableStatusOpts = isManager ? STATUS_OPTS : STATUS_OPTS.filter((s) => s.key !== 'closed');
   const st = statusInfo(currentTask.status);
+  const fixedPic = machineGroupPic(currentTask.machineGroup);
 
   return `
     <div class="modal-overlay" onclick="if(event.target===this) closeTaskModal()">
@@ -40,10 +41,10 @@ function renderTaskModal() {
         </div>
         <div class="modal-grid">
           <div class="modal-field"><label class="field-label">${t("form_pic")}</label>
-            <select id="m-assignee" ${!isManager ? "disabled" : ""}>
+            ${fixedPic ? `<input value="${escapeAttr(fixedPic)}" disabled>` : `<select id="m-assignee" ${!isManager ? "disabled" : ""}>
               ${currentTask.machineGroup === "mechanical" || !currentTask.assigneeId ? `<option value="">${t("unassigned")}</option>` : ""}
               ${emps.map((e) => `<option value="${e.id}" ${e.id === currentTask.assigneeId ? "selected" : ""}>${escapeHtml(e.name)}</option>`).join("")}
-            </select>
+            </select>`}
           </div>
           <div class="modal-field"><label class="field-label">${isOfficeDept(dept) ? t("form_project_attach") : t("form_machine_attach")}</label>
             <select id="m-machine" ${!isManager ? "disabled" : ""}><option value="">${isOfficeDept(dept) ? t("form_no_project") : t("form_no_machine")}</option>${machs.map((m) => `<option value="${m.id}" ${m.id === currentTask.machineId ? "selected" : ""}>${escapeHtml(m.name)}</option>`).join("")}</select>

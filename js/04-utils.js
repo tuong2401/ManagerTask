@@ -34,8 +34,8 @@ function fmtTime(d) {
   return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 function departmentById(id) { return departments.find((d) => d.id === id); }
-function electricalDepartment() {
-  return departments.find((dept) =>
+function electricalDepartment(list = departments) {
+  return list.find((dept) =>
     (dept.name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase() === "thiết kế điện"
   );
 }
@@ -48,7 +48,7 @@ function deptEmployees(deptId) { return employees.filter((e) => e.departmentId =
 function deptTasks(deptId) { return tasks.filter((t) => t.departmentId === deptId); }
 function deptMachines(deptId) { return machines.filter((m) => m.departmentId === deptId); }
 function deptLeaves(deptId) { return leaveRequests.filter((l) => l.departmentId === deptId); }
-function taskCountFor(empId) { return tasks.filter((t) => t.assigneeId === empId).length; }
+function taskCountFor(empId) { return tasks.filter((t) => isTaskPic(t, empId)).length; }
 function isOfficeDept(dept) {
   if (!dept) return false;
   if (dept.hasMachine === false || dept.type === 'office') return true;
