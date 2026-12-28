@@ -309,8 +309,48 @@ function renderPurchaseScheduleFolder(task) {
   if (!isElectricalPurchaseTask(task)) return "";
   return `<div class="purchase-schedule-folder">
     <a class="drawing-folder-open" href="${machineExplorerHref(PURCHASE_SCHEDULE_FOLDER)}" title="${escapeAttr(PURCHASE_SCHEDULE_FOLDER)}"
-      draggable="false">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
+      draggable="false" onclick="watchFolderLaunch()">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
   </div>`;
+}
+
+// Trang web không đọc được máy đã thiết lập managertask-folder:// chưa, chỉ đoán: máy đã thiết lập thì
+// hộp xác nhận của trình duyệt hoặc File Explorer hiện lên và trang mất focus. Không thấy gì thì tải
+// file thiết lập về để người dùng mở một lần.
+const FOLDER_SETUP_FILE = "Cai-Mo-Folder.bat";
+const FOLDER_LAUNCH_WAIT_MS = 4000;
+let folderLaunchMisses = 0;
+let stopFolderLaunchWatch = null;
+
+function watchFolderLaunch() {
+  stopFolderLaunchWatch?.();
+  const finish = (opened) => {
+    stopFolderLaunchWatch();
+    if (opened) {
+      folderLaunchMisses = 0;
+      localStorage.setItem("folder_launch_ready", "1");
+      return;
+    }
+    folderLaunchMisses += 1;
+    // Máy từng mở được có thể chỉ phản hồi chậm, nên hai lần liền không thấy gì mới tải lại file.
+    if (localStorage.getItem("folder_launch_ready") && folderLaunchMisses < 2) return;
+    folderLaunchMisses = 0;
+    downloadFolderSetup();
+  };
+  const onBlur = () => finish(true);
+  const timer = setTimeout(() => finish(!document.hasFocus()), FOLDER_LAUNCH_WAIT_MS);
+  stopFolderLaunchWatch = () => {
+    clearTimeout(timer);
+    window.removeEventListener("blur", onBlur);
+    stopFolderLaunchWatch = null;
+  };
+  window.addEventListener("blur", onBlur);
+}
+
+function downloadFolderSetup() {
+  const link = document.createElement("a");
+  link.href = FOLDER_SETUP_FILE;
+  link.download = FOLDER_SETUP_FILE;
+  link.click();
 }
 
 async function saveWorkspaceMachine(event) {
