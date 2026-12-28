@@ -69,6 +69,8 @@ Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đ
 
 # Mở folder trên máy
 
-Trình duyệt không mở thẳng được folder trên ổ đĩa, nên mỗi user Windows phải chạy `Cai-Mo-Folder.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link `managertask-folder://`. Khi bấm **Mở folder kỳ hạn** mà máy không phản hồi, trang tự tải file `.bat` về; người dùng phải tự mở file đó.
+Nút **Mở folder kỳ hạn** mở danh sách file ngay trên trình duyệt bằng link `file:///Z:/...`, không cần cài gì. Trang phải được mở bằng `file:///`; nếu mở qua `http://` thì trình duyệt chặn link này.
+
+Các nút **Mở thư mục** khác mở File Explorer qua link `managertask-folder://`, nên mỗi user Windows phải chạy `Cai-Mo-Folder.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
 
 `Cai-Mo-Folder.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file. Khi sửa file `.ps1` thì chép lại nội dung vào file `.bat`.
