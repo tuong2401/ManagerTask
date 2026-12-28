@@ -66,3 +66,9 @@ Security Rules cần cho đọc và ghi mọi document trong collection `tcc`. N
 Khi lưu, ứng dụng chỉ áp dụng phần vừa sửa lên dữ liệu mới nhất trên server, nên hai người sửa hai chỗ khác nhau không ghi đè nhau. Nếu cùng sửa một trường của cùng một mục, lần lưu sau được giữ. Trường `revision` của `tcc/data` tăng sau mỗi lần lưu để bỏ qua dữ liệu đồng bộ tới trễ.
 
 Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đặt trường `changeHistory` về danh sách rỗng sau khi xác nhận. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.
+
+# Mở folder trên máy
+
+Trình duyệt không mở thẳng được folder trên ổ đĩa, nên mỗi user Windows phải chạy `Cai-Mo-Folder.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link `managertask-folder://`. Khi bấm **Mở folder kỳ hạn** mà máy không phản hồi, trang tự tải file `.bat` về; người dùng phải tự mở file đó.
+
+`Cai-Mo-Folder.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file. Khi sửa file `.ps1` thì chép lại nội dung vào file `.bat`.
