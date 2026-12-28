@@ -1138,6 +1138,17 @@
   white-space: nowrap;
 }
 
+.folder-setup-dialog { width: min(540px, 96vw); }
+.folder-setup-body { padding: 0 12px 4px; font-size: 14px; line-height: 1.5; }
+.folder-setup-body p { margin: 0; }
+.folder-setup-body ol { margin: 10px 0; padding-inline-start: 22px; }
+.folder-setup-body li { margin-bottom: 10px; }
+.folder-setup-body li::marker { font-weight: 700; }
+.folder-setup-body li span { display: block; }
+.folder-setup-download { display: table; margin: 6px 0; padding: 6px 12px; border: 1px solid #9bc6c0; border-radius: 6px; background: #f3fffd; color: #035b52; font-weight: 600; }
+.folder-setup-dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
+.folder-setup-dialog footer > * { padding: 7px 12px; border-radius: 6px; font-size: 13px; text-decoration: none; }
+
 .drawing-folder-open {
   padding: 6px 12px;
   border: 1px solid var(--blue);

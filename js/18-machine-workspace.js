@@ -336,13 +336,85 @@ function isElectricalPurchaseTask(task) {
 
 function renderPurchaseScheduleFolder(task) {
   if (!isElectricalPurchaseTask(task)) return "";
-  // Mở danh sách file ngay trên trình duyệt. Chỉ dùng được khi trang cũng mở bằng file:///, không phải http.
-  const [drive, ...folders] = PURCHASE_SCHEDULE_FOLDER.split("\\");
-  const url = "file:///" + [drive, ...folders.map(encodeURIComponent)].join("/");
   return `<div class="purchase-schedule-folder">
-    <a class="drawing-folder-open" href="${escapeAttr(url)}" title="${escapeAttr(PURCHASE_SCHEDULE_FOLDER)}"
-      target="_blank" rel="noopener noreferrer" draggable="false">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
+    <a class="drawing-folder-open" href="${machineExplorerHref(PURCHASE_SCHEDULE_FOLDER)}" title="${escapeAttr(PURCHASE_SCHEDULE_FOLDER)}"
+      draggable="false" onclick="openPurchaseScheduleFolder(event)">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
   </div>`;
+}
+
+// Trang web không biết được máy đã chạy file thiết lập hay chưa, nên ghi nhớ theo xác nhận của người dùng
+// trong từng trình duyệt. Bấm lại nút trong FOLDER_RETRY_MS nghĩa là folder không mở: hiện lại hướng dẫn.
+const FOLDER_SETUP_FILE = "Grant-Folder-Access.bat";
+const FOLDER_SETUP_KEY = "folder_setup_done";
+const FOLDER_RETRY_MS = 15000;
+let folderOpenedAt = -Infinity;
+
+function openPurchaseScheduleFolder(event) {
+  const elapsed = performance.now() - folderOpenedAt;
+  // Lần bấm thứ hai của một cú bấm đúp.
+  if (elapsed < 1000) {
+    event.preventDefault();
+    return;
+  }
+  if (localStorage.getItem(FOLDER_SETUP_KEY) && elapsed > FOLDER_RETRY_MS) {
+    folderOpenedAt = performance.now();
+    return;
+  }
+  event.preventDefault();
+  showFolderSetupDialog();
+}
+
+// Trên web server thì tải thẳng file .bat để Windows ghi nhận đúng địa chỉ nguồn. Khi mở web bằng file://,
+// trình duyệt mở link đó thành văn bản, nên phải tạo file từ nội dung trong templates/folder-setup.js.
+function downloadFolderSetup() {
+  const link = document.createElement("a");
+  link.href = FOLDER_SETUP_FILE;
+  if (location.protocol === "file:") {
+    // File .bat cần xuống dòng kiểu Windows, còn chuỗi trong JS chỉ có \n.
+    const script = FOLDER_SETUP_SCRIPT.replace(/\r?\n/g, "\r\n");
+    link.href = URL.createObjectURL(new Blob([script], { type: "application/octet-stream" }));
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+  link.download = FOLDER_SETUP_FILE;
+  link.click();
+}
+
+function showFolderSetupDialog() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "leave-preview folder-setup-dialog";
+  dialog.setAttribute("aria-labelledby", "folder-setup-title");
+  dialog.innerHTML = `<header><strong id="folder-setup-title">${machineText("Cần cấp quyền mở folder cho máy này", "This computer needs permission to open the folder")}</strong></header>
+    <div class="folder-setup-body">
+      <p>${machineText("Để mở folder từ trang web, máy này cần chạy một file thiết lập. Mỗi người dùng Windows chỉ cần chạy một lần.",
+        "To open the folder from this page, this computer must run a setup file. Each Windows user only runs it once.")}</p>
+      <ol>
+        <li><b>${machineText("Tải file thiết lập", "Download the setup file")}</b>
+          <button type="button" class="folder-setup-download" onclick="downloadFolderSetup()">${ic("download")} ${machineText("Tải", "Download")} ${FOLDER_SETUP_FILE}</button>
+          <span>${machineText("Nếu trình duyệt cảnh báo file .bat, mở danh sách tải xuống và chọn “Giữ lại” (Keep).",
+            "If the browser warns about the .bat file, open the downloads list and choose “Keep”.")}</span></li>
+        <li><b>${machineText("Chạy file vừa tải", "Run the downloaded file")}</b>
+          <span>${machineText(`Mở folder Downloads, bấm đúp vào ${FOLDER_SETUP_FILE}. Nếu Windows cảnh báo, chọn “More info” rồi “Run anyway”, hoặc chọn “Run”.`,
+            `Open the Downloads folder and double-click ${FOLDER_SETUP_FILE}. If Windows warns you, choose “More info” then “Run anyway”, or choose “Run”.`)}</span></li>
+        <li><b>${machineText("Chờ báo hoàn tất", "Wait for it to finish")}</b>
+          <span>${machineText("Cửa sổ màu đen hiện “DA THIET LAP XONG” là được. Nhấn phím bất kỳ để đóng.",
+            "The black window shows “DA THIET LAP XONG” (setup complete). Press any key to close it.")}</span></li>
+        <li><b>${machineText("Mở folder", "Open the folder")}</b>
+          <span>${machineText("Bấm “Đã chạy xong, mở folder” bên dưới. Nếu trình duyệt hỏi, chọn cho phép mở. Nếu folder không mở, bấm lại nút “Mở folder kỳ hạn” để xem lại hướng dẫn này.",
+            "Choose “Done, open folder” below. If the browser asks, allow it to open. If the folder does not open, choose “Open schedule folder” again to see this guide.")}</span></li>
+      </ol>
+    </div>
+    <footer><button type="button" data-cancel>${machineText("Đóng", "Close")}</button>
+      <a class="btn-primary" data-confirm href="${machineExplorerHref(PURCHASE_SCHEDULE_FOLDER)}">${machineText("Đã chạy xong, mở folder", "Done, open folder")}</a></footer>`;
+  dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
+  dialog.querySelector("[data-confirm]").onclick = () => {
+    localStorage.setItem(FOLDER_SETUP_KEY, "1");
+    folderOpenedAt = performance.now();
+    // Đóng sau khi trình duyệt đã mở link.
+    setTimeout(() => dialog.close());
+  };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 async function saveWorkspaceMachine(event) {

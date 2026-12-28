@@ -72,11 +72,11 @@ Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đ
 
 # Mở folder trên máy
 
-Nút **Mở folder kỳ hạn** mở danh sách file ngay trên trình duyệt bằng link `file:///Z:/...`, không cần cài gì. Trang phải được mở bằng `file:///`; nếu mở qua `http://` thì trình duyệt chặn link này.
+Các nút mở folder dùng link `managertask-folder://` để mở File Explorer, nên mỗi user Windows phải chạy `Grant-Folder-Access.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
 
-Các nút **Mở thư mục** khác mở File Explorer qua link `managertask-folder://`, nên mỗi user Windows phải chạy `Cai-Mo-Folder.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
+Trình duyệt không cho trang web tự chạy file hay kiểm tra link đã đăng ký chưa. Vì vậy lần đầu bấm **Mở folder kỳ hạn**, trang hiện hộp thoại hướng dẫn tải và chạy file; khi người dùng xác nhận đã chạy xong, trình duyệt đó ghi nhớ và lần sau mở thẳng folder. Nếu folder không mở, bấm lại nút trong vòng 15 giây để hiện lại hộp thoại.
 
-`Cai-Mo-Folder.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file. Khi sửa file `.ps1` thì chép lại nội dung vào file `.bat`.
+`Grant-Folder-Access.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file, và `templates/folder-setup.js` là bản sao của file `.bat` để tải được khi mở web bằng `file://`. Khi sửa `Open-MachineFolder.ps1` thì cập nhật cả hai file đó.
 
 # Hai bộ phận thiết kế
 
