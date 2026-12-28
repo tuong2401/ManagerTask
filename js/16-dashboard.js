@@ -74,9 +74,9 @@ function renderLeaveToday(deptId) {
   </section>`;
 }
 
-function renderDashboardMachineCounts(machines, tasks) {
+function renderDashboardMachineCounts(machines, tasks, deptId) {
   const rows = machines.map((machine) => {
-    const progress = machineDeliveryProgress(machine, tasks.filter((task) => task.machineId === machine.id));
+    const progress = machineDeliveryProgress(machine, tasks.filter((task) => task.machineId === machine.id), deptId);
     return { machine, progress, status: progress.status };
   }).filter(row => !dashboardMachineFilter || row.status === dashboardMachineFilter);
   const segments = Object.entries(MACHINE_SCHEDULE_STATUSES).map(([key, definition]) => ({
@@ -111,11 +111,13 @@ function renderDashboardBlock(dept) {
   const departmentTasks = deptTasks(dept.id);
   const machinesInDept = deptMachines(dept.id);
   const icons = { total: "list", doing: "cog", done: "check", closed: "lock", overdue: "alert" };
-  return `<div class="dash-grid department-progress-dashboard">
+  return `<div class="dash-grid department-progress-dashboard ${isMechanicalDept(dept.id) ? "mechanical-dashboard" : ""}">
     <section class="dash-card summary-tasks">
       <header class="summary-heading">${ic("grid")}
         <div><h2>${machineText("Tiến độ tất cả công việc", "Overall task progress")}</h2>
-        <small>${machineText("Tổng quan tình trạng công việc của nhóm thiết kế điện","Electrical design team task overview")}</small></div>
+        <small>${isMechanicalDept(dept.id)
+          ? machineText("Tổng quan tình trạng công việc của nhóm thiết kế cơ khí","Mechanical design team task overview")
+          : machineText("Tổng quan tình trạng công việc của nhóm thiết kế điện","Electrical design team task overview")}</small></div>
       </header>
       <section class="machine-card machine-overall-progress">
         <div class="dashboard-chart-layout">
@@ -141,7 +143,7 @@ function renderDashboardBlock(dept) {
           ${Object.entries(MACHINE_SCHEDULE_STATUSES).map(([key, status]) => `<option value="${key}" ${dashboardMachineFilter === key ? "selected" : ""}>${machineText(...status.label)}</option>`).join("")}
         </select>
       </header>
-      ${renderDashboardMachineCounts(machinesInDept, departmentTasks)}
+      ${renderDashboardMachineCounts(machinesInDept, departmentTasks, dept.id)}
     </section>
     ${renderTasksDueToday(departmentTasks)}
     ${renderLeaveToday(dept.id)}

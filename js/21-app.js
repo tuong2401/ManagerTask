@@ -87,13 +87,17 @@ function render() {
   clearTimeout(renderTimer);
   renderTimer = null;
   updateHistoryListener();
-  const dept = electricalDepartment();
+  if (view === "login" && (currentUser || !LOGIN_ENABLED)) showRoute();
+  // Bộ phận đang mở không còn (ví dụ đã đổi tên): về trang chủ.
+  if (view === "department" && !designDepartments().some((item) => item.id === activeDeptId)) showHome();
+  const dept = view === "department" ? departmentById(activeDeptId) : null;
   if (!LOGIN_ENABLED) {
+    const workspace = dept || electricalDepartment();
     currentUser = {
-      id: "local-electrical-workspace",
-      name: dept?.name || "Thiết kế Điện",
+      id: isMechanicalDept(workspace?.id) ? "local-mechanical-workspace" : "local-electrical-workspace",
+      name: workspace?.name || "Thiết kế Điện",
       accessLevel: SYSTEM_ROLES.DEPT_MANAGER,
-      departmentId: dept?.id
+      departmentId: workspace?.id
     };
   }
   const app = document.getElementById("app");
@@ -102,15 +106,9 @@ function render() {
     view = "login";
     html = renderLoginPage();
   } else if (dept) {
-    if (activeDeptId !== dept.id) {
-      activeDeptId = dept.id;
-      taskMachineFilter = "";
-      taskSummaryFilter = "total";
-      deptTab = "dashboard";
-      calEmpId = deptEmployees(dept.id)[0]?.id ?? null;
-    }
-    view = "department";
     html = renderDepartment();
+  } else if (electricalDepartment()) {
+    html = renderOverviewPage();
   } else {
     html = `<div class="sync-bar" id="sync-bar"></div>
       <div class="empty-table">${currentLang === "en" ? "Electrical Design department is unavailable." : "Hiện không tìm thấy phòng Thiết kế Điện."}</div>`;
@@ -128,6 +126,7 @@ function render() {
     hasForm: !!section.querySelector(".form")
   }));
   app.classList.toggle("app-full-width", Boolean(currentUser && dept));
+  app.classList.toggle("app-home", Boolean(currentUser && !dept && electricalDepartment()));
   app.classList.toggle("app-task-list", Boolean(currentUser && dept && deptTab === "tasks"));
   const restoreFocus = focusedControl(app);
   app.innerHTML = html;

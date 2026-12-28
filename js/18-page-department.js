@@ -37,7 +37,8 @@ function renderDepartment() {
   return `
     <main class="department-workspace" aria-label="${escapeAttr(dept.name)}">
     <div class="header workspace-header">
-      <h1 class="title workspace-title">${escapeHtml(dept.name)}</h1>
+      ${isMechanicalDept(dept.id) ? renderMechanicalTitle(dept)
+        : `<h1 class="title workspace-title">${escapeHtml(dept.name)}</h1>`}
       ${LOGIN_ENABLED ? `<button class="logout-btn" onclick="logout()">${ic("logout")} ${t("logout")}</button>` : ""}
     </div>
     <div class="sync-bar" id="sync-bar"></div>
@@ -51,6 +52,7 @@ function renderDepartment() {
 
     <div class="toolbar">
       <div class="view-tabs">
+        <button class="view-tab" onclick="backToOverview()">${ic("home")} ${machineText("Trang chủ", "Home")}</button>
         <button class="view-tab ${deptTab === "dashboard" ? "active" : ""}" onclick="setDeptTab('dashboard')">${ic("grid")} ${t("tab_dashboard")}</button>
         <button class="view-tab ${deptTab === "employees" ? "active" : ""}" onclick="setDeptTab('employees')">${ic("users")} ${t("tab_employees")}</button>
         <button class="view-tab ${deptTab === "tasks" ? "active" : ""}" onclick="setDeptTab('tasks')">${ic("clipboard")} ${t("tab_tasks")}</button>
@@ -137,7 +139,7 @@ function historyTargets(dept) {
 // Công việc có hiển thị trong một tab của máy hay không.
 function hasMachineTab(task) {
   const machine = machineById(task.machineId);
-  return machine?.departmentId === activeDeptId && isMachineStageTask(machine, task);
+  return isDeptMachine(machine) && isMachineStageTask(machine, task);
 }
 
 // Danh sách công việc: mở tab của máy; công việc không nằm trong tab nào thì mở cửa sổ chi tiết.
@@ -178,10 +180,10 @@ function openHistoryTarget(row) {
     return;
   }
   if (type === "machines") {
-    if (machineById(id)?.departmentId !== activeDeptId) return;
+    if (!isDeptMachine(machineById(id))) return;
     deptTab = "machines";
     selectWorkspaceMachine(id);
-    if (field.startsWith("Spec · ") || field.startsWith("spec")) setMachineDetailTab("spec");
+    if (field.startsWith(SPEC_HISTORY_LABELS[machineSpecsField()] + " · ") || (field.startsWith("spec") && !isMechanicalDept())) setMachineDetailTab("spec");
     else if (field.startsWith("folderLinks · mechanical")) setMachineDetailTab("mechanical");
     else if (field.startsWith("folderLinks · electrical")) setMachineDetailTab("electrical");
     return;
@@ -214,7 +216,8 @@ function renderChangeHistory(dept) {
   });
   const rows = changeHistory.slice()
     .sort((a, b) => b.createdAt - a.createdAt)
-    .flatMap((entry) => entry.changes.filter((change) => change.departmentId === dept.id)
+    .flatMap((entry) => entry.changes.filter((change) => change.departmentId === dept.id ||
+      (change.type === "machines" && change.departmentId === machineOwnerId(dept.id)))
       .flatMap((change) => {
         const details = change.details || [{
           field: "", before: change.action === "delete" ? change.label : "",

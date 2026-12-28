@@ -34,10 +34,22 @@ function fmtTime(d) {
   return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 function departmentById(id) { return departments.find((d) => d.id === id); }
-function electricalDepartment(list = departments) {
+function departmentByName(name, list) {
   return list.find((dept) =>
-    (dept.name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase() === "thiết kế điện"
-  );
+    (dept.name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase() === name);
+}
+function electricalDepartment(list = departments) { return departmentByName("thiết kế điện", list); }
+function mechanicalDepartment(list = departments) { return departmentByName("thiết kế cơ khí", list); }
+function isMechanicalDept(deptId = activeDeptId) {
+  return Boolean(deptId) && deptId === mechanicalDepartment()?.id;
+}
+// Hai bộ phận thiết kế dùng chung danh sách máy. Máy được lưu với departmentId của Thiết kế điện,
+// còn công việc được lưu với departmentId của bộ phận làm công việc đó.
+function machineOwnerId(deptId) {
+  return isMechanicalDept(deptId) ? electricalDepartment()?.id : deptId;
+}
+function isDeptMachine(machine, deptId = activeDeptId) {
+  return Boolean(machine) && machine.departmentId === machineOwnerId(deptId);
 }
 function employeeById(id) { return employees.find((e) => e.id === id); }
 function machineById(id) { return machines.find((m) => m.id === id); }
@@ -46,7 +58,10 @@ function statusInfo(key) { return STATUS_OPTS.find((s) => s.key === key) || STAT
 function priorityInfo(key) { return PRIORITY[key] || PRIORITY.medium; }
 function deptEmployees(deptId) { return employees.filter((e) => e.departmentId === deptId); }
 function deptTasks(deptId) { return tasks.filter((t) => t.departmentId === deptId); }
-function deptMachines(deptId) { return machines.filter((m) => m.departmentId === deptId); }
+function deptMachines(deptId) {
+  const ownerId = machineOwnerId(deptId);
+  return machines.filter((m) => m.departmentId === ownerId);
+}
 function deptLeaves(deptId) { return leaveRequests.filter((l) => l.departmentId === deptId); }
 function taskCountFor(empId) { return tasks.filter((t) => isTaskPic(t, empId)).length; }
 function isOfficeDept(dept) {

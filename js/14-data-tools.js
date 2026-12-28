@@ -18,12 +18,12 @@ async function resetData() {
   render();
   await saveData();
 }
-function exportExcel() {
+function exportExcel(deptId = activeDeptId) {
   if (!hasPermission('data:export')) {
     alert(t("err_perm_export"));
     return;
   }
-  const dept = electricalDepartment();
+  const dept = departmentById(deptId);
   if (!dept) return;
   const scopedTasks = deptTasks(dept.id);
   const taskRows = scopedTasks.map((tItem) => {
@@ -54,7 +54,7 @@ function exportExcel() {
   });
   const machineRows = deptMachines(dept.id).map((m) => {
     const row = {};
-    row[t("excel_col_dept")] = departmentById(m.departmentId) ? departmentById(m.departmentId).name : "";
+    row[t("excel_col_dept")] = dept.name;
     row[t("excel_col_machine_name")] = m.name;
     const quoteLabel = isQuoteMachine(m) ? machineText(...MACHINE_QUOTE_LABEL) : "";
     row[t("excel_col_delivery_date")] = quoteLabel || (m.deliveryDate ? fmtDate(m.deliveryDate) : "");

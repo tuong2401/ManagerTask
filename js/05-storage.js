@@ -17,7 +17,8 @@ function canClearChangeHistory() {
 
 async function clearChangeHistory() {
   if (!canClearChangeHistory() || clearingChangeHistory ||
-      !confirm(machineText("Xóa toàn bộ lịch sử thay đổi?", "Delete all change history?"))) return;
+      !confirm(machineText("Xóa toàn bộ lịch sử thay đổi của cả hai bộ phận Thiết kế điện và Thiết kế cơ khí?",
+        "Delete all change history of both the Electrical and Mechanical Design departments?"))) return;
   clearingChangeHistory = true;
   render();
   try {
@@ -46,6 +47,9 @@ function historyComparable(value) {
     : item);
 }
 
+// Tên trường spec trong lịch sử. Mỗi bộ phận có danh sách spec riêng trên cùng một máy.
+const SPEC_HISTORY_LABELS = { specs: "Spec", mechanicalSpecs: "Spec cơ khí" };
+
 function historyFields(before, after, path = "") {
   const details = [];
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
@@ -55,13 +59,13 @@ function historyFields(before, after, path = "") {
     const field = path + key;
     if (/password|secret|token|^pin$|^reason$|^signatureId$|^employeeCode$|^code$/i.test(key)) {
       details.push({ field, hidden: true });
-    } else if (key === "specs" && (Array.isArray(oldValue) || Array.isArray(newValue))) {
+    } else if (Object.hasOwn(SPEC_HISTORY_LABELS, key) && (Array.isArray(oldValue) || Array.isArray(newValue))) {
       const previous = new Map((oldValue || []).map((spec) => [spec.id, spec]));
       const current = new Map((newValue || []).map((spec) => [spec.id, spec]));
       for (const id of new Set([...previous.keys(), ...current.keys()])) {
         const oldSpec = previous.get(id);
         const newSpec = current.get(id);
-        details.push(...historyFields(oldSpec || {}, newSpec || {}, `Spec · ${newSpec?.title || oldSpec?.title} · `));
+        details.push(...historyFields(oldSpec || {}, newSpec || {}, `${SPEC_HISTORY_LABELS[key]} · ${newSpec?.title || oldSpec?.title} · `));
       }
     } else if (typeof (oldValue ?? newValue) === "object" && (oldValue || newValue)) {
       details.push(...historyFields(oldValue || {}, newValue || {}, field + " · "));
@@ -187,6 +191,10 @@ function normalizeStorageData(raw) {
     machines: raw.machines || [],
     leaveSignatures: raw.leaveSignatures || [],
   };
+  if (!mechanicalDepartment(data.departments)) {
+    // Id cố định để các máy tính cùng mở app không tạo ra nhiều bộ phận trùng nhau.
+    data.departments.push({ id: "mechanical-design", name: "Thiết Kế Cơ Khí", color: "teal", type: "tech", hasMachine: true });
+  }
   const dept = electricalDepartment(data.departments);
   if (dept && !raw.electricalRosterApplied) applyElectricalRoster(data, dept);
   else if (dept && raw.electricalRosterApplied === true) {

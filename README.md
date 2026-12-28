@@ -10,7 +10,9 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 ```
 ├── index.html              ← file khởi động, chỉ chứa khung HTML + load CSS/JS
 ├── css/
-│   └── style.css           ← toàn bộ CSS (tất cả trang dùng chung 1 file)
+│   ├── style.css           ← CSS dùng chung
+│   ├── home.css            ← CSS trang chủ
+│   └── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
     ├── 02-data.js               Hằng số + dữ liệu mẫu (seed data)
@@ -18,7 +20,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 04-utils.js              Hàm tiện ích dùng chung (ngày tháng, escape HTML...)
     ├── 05-storage.js            Đồng bộ Firebase Firestore / chế độ xem thử
     ├── 06-auth.js               Đăng nhập / đăng xuất
-    ├── 07-navigation.js         Điều hướng Tổng quan ↔ Bộ phận
+    ├── 07-navigation.js         Điều hướng Trang chủ ↔ Bộ phận
     ├── 08-actions-department.js Thao tác thêm bộ phận
     ├── 09-actions-employee.js   Thao tác nhân viên
     ├── 10-actions-leave.js      Thao tác đơn nghỉ phép
@@ -27,8 +29,9 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 13-actions-machine.js    Thao tác máy
     ├── 14-data-tools.js         Khôi phục dữ liệu mẫu & Xuất Excel
     ├── 15-donut.js              Hàm dựng biểu đồ donut (SVG)
+    ├── 15-gears.js             Bánh răng quay ở tiêu đề trang Thiết kế cơ khí
     ├── 16-dashboard.js          Khối Dashboard dùng chung (Tổng quan + Bộ phận)
-    ├── 17-page-overview.js      Trang TỔNG QUAN
+    ├── 17-page-overview.js      TRANG CHỦ (chọn bộ phận)
     ├── 18-page-department.js    Trang BỘ PHẬN (Dashboard/Nhân viên/Task/Máy)
     ├── 19-modal-task.js         Modal xem/sửa 1 công việc
     ├── 20-page-login.js         Trang ĐĂNG NHẬP
@@ -74,3 +77,11 @@ Nút **Mở folder kỳ hạn** mở danh sách file ngay trên trình duyệt b
 Các nút **Mở thư mục** khác mở File Explorer qua link `managertask-folder://`, nên mỗi user Windows phải chạy `Cai-Mo-Folder.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
 
 `Cai-Mo-Folder.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file. Khi sửa file `.ps1` thì chép lại nội dung vào file `.bat`.
+
+# Hai bộ phận thiết kế
+
+Trang chủ mở trang **Thiết kế điện** (`#thiet-ke-dien`) hoặc **Thiết kế cơ khí** (`#thiet-ke-co-khi`). Mỗi lần mở hoặc tải lại web đều bắt đầu từ Trang chủ.
+
+Hai bộ phận dùng chung danh sách máy: thêm, sửa hoặc xóa máy ở một trang thì trang kia cũng thay đổi. Máy lưu với `departmentId` của Thiết kế điện. Công việc, nhân viên và đơn nghỉ lưu với `departmentId` của từng bộ phận nên tách riêng. Spec cũng tách riêng: `specs` của Thiết kế điện, `mechanicalSpecs` của Thiết kế cơ khí.
+
+Các tab công việc của Thiết kế cơ khí khai báo ở `MECHANICAL_DEPT_GROUPS` trong `js/18-machine-workspace.js`. Trang này không tạo sẵn công việc.

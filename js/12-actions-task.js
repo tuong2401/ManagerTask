@@ -28,7 +28,7 @@ async function addTask() {
   const deadline = document.getElementById("f-deadline").value;
   const notes = document.getElementById("f-notes").value.trim();
   const errEl = document.getElementById("f-error");
-  if (!category || (machineId && machineById(machineId)?.departmentId !== activeDeptId)) return;
+  if (!category || (machineId && !isDeptMachine(machineById(machineId)))) return;
   if (!title || (!assignee && !fixedPic && !category.mechanicalSection)) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
   appendTask({ title, assigneeId: assignee, departmentId: activeDeptId, machineId, ...category, priority, startDate, endDate, deadline, notes });
   showTaskForm = false;
@@ -191,7 +191,8 @@ async function saveTaskModal(id) {
       if (machineId !== t.machineId) {
         const machine = machineById(machineId);
         // Máy đang báo giá không có nhóm "Công việc khác", nên đưa công việc vào nhóm báo giá.
-        t.machineGroup = machine && !isOfficeDept(departmentById(machine.departmentId)) && isQuoteMachine(machine) ? "quotation" : "";
+        t.machineGroup = machine && !isOfficeDept(departmentById(t.departmentId)) && !isMechanicalDept(t.departmentId) &&
+          isQuoteMachine(machine) ? "quotation" : "";
         t.mechanicalSection = "";
       }
       t.machineId = machineId;

@@ -1,0 +1,32 @@
+/* Trang Thiết kế cơ khí: tiêu đề nền đen, mỗi bên có 3 bánh răng nét trắng ăn khớp đang quay. */
+.workspace-header .mechanical-title {
+  --title-height: calc(1.12em + 52px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  height: var(--title-height);
+  padding: 0;
+  border-color: #000;
+  background: #000;
+  color: #fff;
+}
+.mechanical-title::before,
+.mechanical-title::after { content: none; }
+.mechanical-title span { flex: none; }
+.title-gears {
+  flex: 0 1 calc(var(--title-height) * 4.3);
+  min-width: 0;
+  height: var(--title-height);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.4;
+}
+/* Bên phải đối xứng với bên trái. */
+.title-gears.right { transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .title-gears .gear { animation: gear-turn var(--turn) linear var(--gear-clock) infinite; }
+  .title-gears .gear.reverse { animation-direction: reverse; }
+  @keyframes gear-turn { to { transform: rotate(360deg); } }
+}
+.mechanical-dashboard .summary-tasks .summary-heading::after { content: "⚙"; color: #fff; filter: none; }
