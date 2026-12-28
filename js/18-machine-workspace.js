@@ -338,30 +338,33 @@ function renderPurchaseScheduleFolder(task) {
   if (!isElectricalPurchaseTask(task)) return "";
   return `<div class="purchase-schedule-folder">
     <a class="drawing-folder-open" href="${machineExplorerHref(PURCHASE_SCHEDULE_FOLDER)}" title="${escapeAttr(PURCHASE_SCHEDULE_FOLDER)}"
-      draggable="false" onclick="openPurchaseScheduleFolder(event)">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
+      draggable="false" onclick="openMachineFolder(event)">${ic("folder")} ${machineText("Mở folder kỳ hạn", "Open schedule folder")}</a>
   </div>`;
 }
 
 // Trang web không biết được máy đã chạy file thiết lập hay chưa, nên ghi nhớ theo xác nhận của người dùng
-// trong từng trình duyệt. Bấm lại nút trong FOLDER_RETRY_MS nghĩa là folder không mở: hiện lại hướng dẫn.
+// trong từng trình duyệt, dùng chung cho mọi nút mở folder. Bấm lại cùng một nút trong FOLDER_RETRY_MS
+// nghĩa là folder không mở: hiện lại hướng dẫn.
 const FOLDER_SETUP_FILE = "Grant-Folder-Access.bat";
 const FOLDER_SETUP_KEY = "folder_setup_done";
 const FOLDER_RETRY_MS = 15000;
-let folderOpenedAt = -Infinity;
+let lastOpenedFolder = { href: "", at: 0 };
 
-function openPurchaseScheduleFolder(event) {
-  const elapsed = performance.now() - folderOpenedAt;
+// Gắn vào onclick của mọi link managertask-folder://.
+function openMachineFolder(event) {
+  const { href } = event.currentTarget;
+  const elapsed = href === lastOpenedFolder.href ? performance.now() - lastOpenedFolder.at : Infinity;
   // Lần bấm thứ hai của một cú bấm đúp.
   if (elapsed < 1000) {
     event.preventDefault();
     return;
   }
   if (localStorage.getItem(FOLDER_SETUP_KEY) && elapsed > FOLDER_RETRY_MS) {
-    folderOpenedAt = performance.now();
+    lastOpenedFolder = { href, at: performance.now() };
     return;
   }
   event.preventDefault();
-  showFolderSetupDialog();
+  showFolderSetupDialog(href);
 }
 
 // Trên web server thì tải thẳng file .bat để Windows ghi nhận đúng địa chỉ nguồn. Khi mở web bằng file://,
@@ -379,7 +382,7 @@ function downloadFolderSetup() {
   link.click();
 }
 
-function showFolderSetupDialog() {
+function showFolderSetupDialog(href) {
   const dialog = document.createElement("dialog");
   dialog.className = "leave-preview folder-setup-dialog";
   dialog.setAttribute("aria-labelledby", "folder-setup-title");
@@ -399,16 +402,16 @@ function showFolderSetupDialog() {
           <span>${machineText("Cửa sổ màu đen hiện “DA THIET LAP XONG” là được. Nhấn phím bất kỳ để đóng.",
             "The black window shows “DA THIET LAP XONG” (setup complete). Press any key to close it.")}</span></li>
         <li><b>${machineText("Mở folder", "Open the folder")}</b>
-          <span>${machineText("Bấm “Đã chạy xong, mở folder” bên dưới. Nếu trình duyệt hỏi, chọn cho phép mở. Nếu folder không mở, bấm lại nút “Mở folder kỳ hạn” để xem lại hướng dẫn này.",
-            "Choose “Done, open folder” below. If the browser asks, allow it to open. If the folder does not open, choose “Open schedule folder” again to see this guide.")}</span></li>
+          <span>${machineText("Bấm “Đã chạy xong, mở folder” bên dưới. Nếu trình duyệt hỏi, chọn cho phép mở. Nếu folder không mở, bấm lại nút mở folder để xem lại hướng dẫn này.",
+            "Choose “Done, open folder” below. If the browser asks, allow it to open. If the folder does not open, choose the folder button again to see this guide.")}</span></li>
       </ol>
     </div>
     <footer><button type="button" data-cancel>${machineText("Đóng", "Close")}</button>
-      <a class="btn-primary" data-confirm href="${machineExplorerHref(PURCHASE_SCHEDULE_FOLDER)}">${machineText("Đã chạy xong, mở folder", "Done, open folder")}</a></footer>`;
+      <a class="btn-primary" data-confirm href="${escapeAttr(href)}">${machineText("Đã chạy xong, mở folder", "Done, open folder")}</a></footer>`;
   dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
   dialog.querySelector("[data-confirm]").onclick = () => {
     localStorage.setItem(FOLDER_SETUP_KEY, "1");
-    folderOpenedAt = performance.now();
+    lastOpenedFolder = { href, at: performance.now() };
     // Đóng sau khi trình duyệt đã mở link.
     setTimeout(() => dialog.close());
   };
@@ -885,7 +888,7 @@ function renderMachineSpecItem(spec, canEdit) {
   const title = escapeHtml(spec.title);
   const url = machineFolderUrl(spec.folder || "");
   const heading = !url ? title : /^[a-z]:\\/i.test(url)
-    ? `<a href="${machineExplorerHref(url)}">${title}</a>`
+    ? `<a href="${machineExplorerHref(url)}" onclick="openMachineFolder(event)">${title}</a>`
     : `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${title}</a>`;
   return `<article class="machine-card">
     <div class="machine-head">
@@ -1163,7 +1166,7 @@ function renderDrawingFolders(machine, group) {
           value="${escapeAttr(savedPath)}" ${canEdit ? "" : "readonly"}>
         ${canEdit ? `<button type="submit">${t("btn_save")}</button>` : ""}
         ${url ? (localPath
-          ? `<a class="drawing-folder-open" href="${machineExplorerHref(url)}">${openLabel}</a>`
+          ? `<a class="drawing-folder-open" href="${machineExplorerHref(url)}" onclick="openMachineFolder(event)">${openLabel}</a>`
           : `<a class="drawing-folder-open" href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${openLabel}</a>`)
           : `<button type="button" disabled>${openLabel}</button>`}
         <div class="form-error" role="alert"></div>

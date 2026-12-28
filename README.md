@@ -74,7 +74,7 @@ Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đ
 
 Các nút mở folder dùng link `managertask-folder://` để mở File Explorer, nên mỗi user Windows phải chạy `Grant-Folder-Access.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
 
-Trình duyệt không cho trang web tự chạy file hay kiểm tra link đã đăng ký chưa. Vì vậy lần đầu bấm **Mở folder kỳ hạn**, trang hiện hộp thoại hướng dẫn tải và chạy file; khi người dùng xác nhận đã chạy xong, trình duyệt đó ghi nhớ và lần sau mở thẳng folder. Nếu folder không mở, bấm lại nút trong vòng 15 giây để hiện lại hộp thoại.
+Trình duyệt không cho trang web tự chạy file hay kiểm tra link đã đăng ký chưa. Vì vậy lần đầu bấm một nút mở folder bất kỳ, trang hiện hộp thoại hướng dẫn tải và chạy file; khi người dùng xác nhận đã chạy xong, trình duyệt đó ghi nhớ cho mọi nút và lần sau mở thẳng folder. Nếu folder không mở, bấm lại nút trong vòng 15 giây để hiện lại hộp thoại.
 
 `Grant-Folder-Access.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file, và `templates/folder-setup.js` là bản sao của file `.bat` để tải được khi mở web bằng `file://`. Khi sửa `Open-MachineFolder.ps1` thì cập nhật cả hai file đó.
 

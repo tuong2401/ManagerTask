@@ -12,7 +12,7 @@ if errorlevel 1 (
   echo THIET LAP THAT BAI. Chup lai man hinh nay va gui cho nguoi quan ly phan mem.
 ) else (
   echo.
-  echo DA THIET LAP XONG. Quay lai trang web va bam nut "Mo folder ky han".
+  echo DA THIET LAP XONG. Quay lai trang web va bam nut mo folder.
 )
 echo.
 pause
