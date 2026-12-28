@@ -14,7 +14,7 @@ function overviewCategory(group, tasks) {
   const progress = machineProgress(tasks);
   const start = tasks.map(task => task.startDate).filter(Boolean).sort()[0];
   const due = tasks.map(taskDueDate).filter(Boolean).sort().at(-1);
-  const icons = { mechanical: "cog", electrical: "lightning", mechanicalLR: "grid", electricalLR: "lightning",
+  const icons = { drawing3d: "cog", drawingLayout: "grid", mechanical: "cog", electrical: "lightning", mechanicalLR: "grid", electricalLR: "lightning",
     quoteMechanical: "cog", quoteElectrical: "lightning", quotation: "clipboard",
     purchasing: "folder", testing: "wrench", shipping: "clipboard", other: "list" };
   let status = "todo";
@@ -66,6 +66,7 @@ function machineCountdownText(overall) {
   const { demo } = overall;
   if (overall.status === "quote") return machineText(...MACHINE_QUOTE_LABEL);
   if (overall.status === "done") return t("stat_completed");
+  if (overall.untracked && demo.days < 0) return machineText(...MACHINE_SCHEDULE_STATUSES.empty.label);
   if (demo.reached && demo.days < 0) return machineText("Đã Tachiai", "Tachiai done");
   return overviewDays(demo.date);
 }
@@ -81,9 +82,11 @@ function machineCountdownTitle({ date, estimated }) {
 function renderMachineOverview(machine, items, groupItems, canEdit) {
   const quoting = isQuoteMachine(machine);
   const quoteLabel = machineText(...MACHINE_QUOTE_LABEL);
-  const groups = quoting ? Object.keys(MACHINE_QUOTE_GROUPS) : MACHINE_PROGRESS_GROUPS.filter(key => key !== "other" || groupItems(key).length);
+  const mechanical = isMechanicalDept();
+  const groups = quoting && !mechanical ? Object.keys(MACHINE_QUOTE_GROUPS)
+    : machineTaskGroups(machine).filter(key => key !== "meetings" && (key !== "other" || groupItems(key).length));
   const tasks = groups.flatMap(groupItems);
-  const overall = machineDeliveryProgress(machine, tasks);
+  const overall = machineDeliveryProgress(machine, tasks, activeDeptId);
   const start = quoting ? "" : earliestStartDate(tasks);
   const position = machineTimelinePosition({ quoting, overall,
     started: tasks.some(isTaskStarted), shippingTasks: groupItems("shipping") });
@@ -138,7 +141,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
           <i></i><strong>${label}</strong>${text || fmtDate(date)}</div>`).join("")}</div>
         ${renderMachineDemoWarning(overall.demo)}
         <div class="mo-bottom">
-          <div><strong>${quoting ? machineText("Tiến độ thiết kế báo giá","Quotation design progress") : machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
+          <div><strong>${quoting && !mechanical ? machineText("Tiến độ thiết kế báo giá","Quotation design progress") : machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
           <b class="${overall.demo.days < 0 && overall.demo.remaining ? "late" : ""}" title="${machineCountdownTitle(overall.demo)}">${ic("calendar")} ${machineCountdownText(overall)}</b>
           ${canEdit ? `<button class="machine-edit-btn" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
         </div>
