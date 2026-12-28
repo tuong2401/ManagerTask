@@ -42,6 +42,7 @@ function resetDepartmentView(id) {
   dashboardMachineFilter = "";
   showTaskForm = false; showEmpForm = false; showLeaveForm = false; showMachineForm = false;
   editingLeaveId = null;
+  editingEmpId = null;
   selectedMachineId = null;
   selectedMachineGroup = "";
   machineSearchQuery = "";

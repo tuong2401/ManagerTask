@@ -96,6 +96,7 @@ const TRANSLATIONS = {
     // --- Tab Nhân viên & Đơn nghỉ ---
     "card_emp_manage": "Quản lý nhân viên",
     "btn_add_emp": "Thêm nhân viên",
+    "btn_edit_emp": "Sửa nhân viên",
     "f_emp_code_ph": "Mã số nhân viên (VD: NV005)",
     "f_emp_name_ph": "Họ tên",
     "f_emp_role_ph": "Chức vụ",
@@ -175,6 +176,7 @@ const TRANSLATIONS = {
     "notes_placeholder": "Ghi chú...",
     "deleted_user": "Đã xoá",
     "err_perm_add_emp": "Bạn không có quyền thêm nhân viên",
+    "err_perm_edit_emp": "Bạn không có quyền sửa nhân viên",
     "err_perm_del_emp": "Bạn không có quyền xoá nhân viên",
     "err_cannot_delete_self": "Bạn không thể tự xóa tài khoản của chính mình.",
     "err_perm_approve_leave": "Bạn không có quyền duyệt đơn nghỉ phép",
@@ -319,6 +321,7 @@ const TRANSLATIONS = {
     // --- Tab Nhân viên & Đơn nghỉ ---
     "card_emp_manage": "Employee Management",
     "btn_add_emp": "Add Employee",
+    "btn_edit_emp": "Edit employee",
     "f_emp_code_ph": "Employee Code (e.g. NV005)",
     "f_emp_name_ph": "Full Name",
     "f_emp_role_ph": "Job Title / Role",
@@ -398,6 +401,7 @@ const TRANSLATIONS = {
     "notes_placeholder": "Notes...",
     "deleted_user": "Deleted",
     "err_perm_add_emp": "You do not have permission to add employees",
+    "err_perm_edit_emp": "You do not have permission to edit employees",
     "err_perm_del_emp": "You do not have permission to delete employees",
     "err_cannot_delete_self": "You cannot delete your own account.",
     "err_perm_approve_leave": "You do not have permission to approve leave requests",
