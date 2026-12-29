@@ -84,11 +84,13 @@ function renderHomeCard({ dept, title, icon, ...art }) {
   </button>`;
 }
 
-function renderHomeMenu(label, action) {
+// Tab có hai nhánh Thiết kế điện / Thiết kế cơ khí; detail là dòng số liệu dưới tên bộ phận.
+function renderHomeMenu(iconName, label, tab, detail) {
   return `<div class="home-menu">
-    <button type="button" class="home-nav-item" aria-haspopup="true">${label}</button>
-    <div class="home-popup">${homeDepartments().map(({ dept, short }) =>
-      `<button type="button" data-dept="${escapeAttr(dept.id)}" onclick="${action}">${machineText(...short)}</button>`).join("")}</div>
+    <button type="button" class="home-nav-item" aria-haspopup="true">${ic(iconName)}${label}</button>
+    <div class="home-popup">${homeDepartments().map(({ dept, short, icon }) =>
+      `<button type="button" data-dept="${escapeAttr(dept.id)}" onclick="openDepartment(this.dataset.dept,'${tab}')">
+        ${icon}<span>${machineText(...short)}<small>${detail(dept.id)}</small></span></button>`).join("")}</div>
   </div>`;
 }
 
@@ -189,9 +191,11 @@ function renderOverviewPage() {
     <header class="home-header">
       <div class="home-logo"><img src="assets/tazmo-logo.png" alt="TAZMO"><span>VN</span></div>
       <nav class="home-nav" aria-label="${machineText("Menu chính", "Main menu")}">
-        <button type="button" class="home-nav-item active" aria-current="page" onclick="backToOverview()">${machineText("Trang chủ", "Home")}</button>
-        ${renderHomeMenu(machineText("Dự án", "Projects"), "openDepartment(this.dataset.dept,'machines')")}
-        ${renderHomeMenu(machineText("Thành viên", "Members"), "openDepartment(this.dataset.dept,'employees')")}
+        <button type="button" class="home-nav-item active" aria-current="page" onclick="backToOverview()">${ic("home")}${machineText("Trang chủ", "Home")}</button>
+        ${renderHomeMenu("folder", machineText("Dự án", "Projects"), "machines",
+          (id) => `${activeProjectCount(id, deptTasks(id))} ${machineText("dự án đang triển khai", "active projects")}`)}
+        ${renderHomeMenu("users", machineText("Thành viên", "Members"), "employees",
+          (id) => `${deptEmployees(id).length} ${machineText("kỹ sư", "engineers")}`)}
       </nav>
       <div class="home-tools">
         ${renderHomeNotifications()}
