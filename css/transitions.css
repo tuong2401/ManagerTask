@@ -1,0 +1,27 @@
+/* Hiệu ứng chuyển trang và chuyển tab; chuyển động khai báo trong js/20-transitions.js. */
+::view-transition { pointer-events: none; }
+::view-transition-old(*),
+::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(*) { opacity: 0; }
+
+/* Chuyển tab: chỉ chụp phần nội dung nên thanh tab và tiêu đề vẫn bấm được trong lúc chạy. */
+[data-motion="tab"]:root { view-transition-name: none; }
+.view-tab.tab-sliding { position: relative; isolation: isolate; background: none !important; }
+.view-tabs:has(> .tab-sliding) > .view-tab:not(.tab-sliding) { position: relative; z-index: 1; }
+.view-tab.tab-sliding::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--tab-fill);
+}
+
+/* Chuyển trang: thẻ bộ phận phóng to thành trang bộ phận, dải tiêu đề của thẻ thành tiêu đề trang. */
+::view-transition-group(stage),
+::view-transition-group(stage-title) { animation-duration: var(--stage-duration, .6s); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+::view-transition-group(stage-title) { z-index: 1; }
+::view-transition-image-pair(stage) { overflow: clip; }
+::view-transition-image-pair(stage-title) { overflow: clip; border-radius: 14px; background: #12283a; }
+::view-transition-old(stage-title),
+::view-transition-new(stage-title) { height: 100%; object-fit: cover; }

@@ -50,7 +50,7 @@ let homeSearchQuery = "";
 
 function homeDepartments() {
   return [["electrical", electricalDepartment()], ["mechanical", mechanicalDepartment()]]
-    .filter(([, dept]) => dept).map(([key, dept]) => ({ dept, ...HOME_DEPARTMENTS[key] }));
+    .filter(([, dept]) => dept).map(([key, dept]) => ({ key, dept, ...HOME_DEPARTMENTS[key] }));
 }
 
 // Dự án đang triển khai: đã nhận đơn hàng (không còn ở giai đoạn báo giá) và chưa hoàn thành.
@@ -69,11 +69,11 @@ function renderHomeArt({ image, video, overlay = "" }) {
     : `<img src="${image}" alt="">`}${still ? "" : overlay}</span>`;
 }
 
-function renderHomeCard({ dept, title, icon, ...art }) {
+function renderHomeCard({ key, dept, title, icon, ...art }) {
   const items = deptTasks(dept.id);
   const finished = items.filter(isTaskFinished).length;
   const rate = items.length ? Math.round(finished * 100 / items.length) : 0;
-  return `<button type="button" class="home-card" data-dept="${escapeAttr(dept.id)}" onclick="openDepartment(this.dataset.dept)">
+  return `<button type="button" class="home-card ${key}" data-dept="${escapeAttr(dept.id)}" onclick="openDepartment(this.dataset.dept)">
     <span class="home-card-title"><span>${icon}${machineText(...title)}</span></span>
     ${renderHomeArt(art)}
     <span class="home-card-stats">

@@ -3,6 +3,7 @@ body:has(.home-page) { background: #e4f0ff; }
 #app.app-home { max-width: none; padding: 0; }
 .home-page {
   --home-blue: #0a4fc4;
+  font-family: 'Google Sans Flex', 'IBM Plex Sans', 'Segoe UI', sans-serif; /* FONT: toàn bộ Trang chủ dùng một họ chữ */
   position: relative;
   display: flex;
   flex-direction: column;
@@ -27,7 +28,7 @@ body:has(.home-page) { background: #e4f0ff; }
 .home-logo { display: flex; overflow: hidden; align-items: center; flex: none; }
 /* Ảnh logo có khoảng trắng xung quanh chữ nên cắt bớt bằng margin âm. */
 .home-logo img { width: 250px; margin: -18px -28px -18px -31px; mix-blend-mode: multiply; }
-.home-logo span { margin-top: -5px; color: #0a65ad; font: 700 24px/1 Rockwell, 'Roboto Slab', Georgia, serif; }
+.home-logo span { margin-top: -5px; color: #0a65ad; font-size: 25px; font-weight: 600; line-height: 1; }
 /* Thanh tab là một đường mạch: mỗi tab là một điểm nối, menu con là hai nhánh rẽ ra từ điểm nối đó. */
 .home-nav {
   --trace: #b5d3f5;
@@ -93,7 +94,7 @@ body:has(.home-page) { background: #e4f0ff; }
 }
 .home-page .home-nav-item:is(:hover, :focus-visible, .active),
 .home-page .home-menu:is(:hover, :focus-within) > .home-nav-item { color: #0a3fa6; }
-.home-page .home-nav-item.active { font-weight: 700; }
+.home-page .home-nav-item.active { font-weight: 600; }
 .home-nav-item:is(:hover, :focus-visible, .active)::before,
 .home-menu:is(:hover, :focus-within) > .home-nav-item::before { transform: none; }
 .home-nav-item:is(:hover, :focus-visible)::after,
@@ -196,8 +197,9 @@ body:has(.home-page) { background: #e4f0ff; }
 .home-page h1 {
   margin: 0;
   color: #0a3fa6;
-  font-family: 'Times New Roman', Times, serif;
-  font-size: clamp(26px, 3.3vw, 58px);
+  font-size: clamp(25px, 3vw, 54px);
+  font-weight: 650;
+  letter-spacing: .012em;
   line-height: 1.25;
   text-align: center;
   text-transform: uppercase;
@@ -219,44 +221,48 @@ body:has(.home-page) { background: #e4f0ff; }
   margin: auto;
 }
 /* Cỡ chữ trong thẻ tính theo bề rộng thẻ (cqi) vì thẻ còn thu nhỏ theo chiều cao màn hình. */
+/* Màu lấy từ chính hình minh họa: xanh bản vẽ của mạch điện, thép và đồng của bộ bánh răng. */
+.home-card.electrical { --bar: #0a2f6b; --bar-end: #1158b0; --accent: #58c8ff; --mark: #0f5fc2; --ink: #0a2f6b; }
+.home-card.mechanical { --bar: #26323f; --bar-end: #4d6175; --accent: #f0bd58; --mark: #a87416; --ink: #26323f; }
 .home-page .home-card {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   padding: clamp(10px, 1.1vw, 20px);
-  background: #f3f8ff;
+  background: #fff;
   border: none;
   border-radius: 28px;
-  box-shadow: 0 0 14px 5px #fff inset, 0 8px 26px #4fb0ff66, 0 0 8px #8fd0ff80;
+  box-shadow: 0 0 0 1px #0a2f6b1f, 0 2px 4px #0a2f6b1a, 0 16px 36px -8px #0a2f6b47;
   text-align: left;
   transition: box-shadow .15s ease;
 }
 .home-page .home-card:is(:hover, :focus-visible) {
-  box-shadow: 0 0 14px 5px #fff inset, 0 10px 32px #2f9bffa6, 0 0 0 2px #6bb8ff;
+  box-shadow: 0 0 0 2px var(--mark), 0 2px 4px #0a2f6b1a, 0 20px 42px -8px #0a2f6b5c;
 }
 .home-card-title {
   position: relative;
   overflow: hidden;
   padding: 0 2.8cqi;
   border-radius: 16px;
-  background: linear-gradient(90deg, #e3effe, #b9d8fc 84%, #e6f1ff);
-  color: #0a1a5c;
-  font-size: clamp(16px, 4.1cqi, 34px);
-  font-weight: 700;
+  background: linear-gradient(90deg, var(--bar) 35%, var(--bar-end));
+  color: #fff;
+  font-size: clamp(16px, 3.9cqi, 32px);
+  font-weight: 600;
+  letter-spacing: .015em;
   text-transform: uppercase;
 }
-/* Các vạch chéo trắng ở cuối dải tiêu đề. */
+/* Các vạch chéo màu nhấn ở cuối dải tiêu đề. */
 .home-card-title::after {
   content: "";
   position: absolute;
   inset: 0 3cqi 0 auto;
   width: 8.5cqi;
   transform: skewX(-35deg);
-  background: linear-gradient(90deg, #fff 10%, #b9d8fc 10% 42%, #fff 42% 52%, #c6dffc 52% 92%, #f3f8ff 92%);
+  background: linear-gradient(90deg, var(--accent) 12%, transparent 12% 42%, color-mix(in srgb, var(--accent) 55%, transparent) 42% 54%, transparent 54% 84%, color-mix(in srgb, var(--accent) 25%, transparent) 84% 96%, transparent 96%);
 }
 .home-card-title > span { display: flex; align-items: center; gap: 2.2cqi; min-height: clamp(44px, 8.6cqi, 72px); }
-.home-card-title svg { flex: none; width: 1.55em; height: 1.55em; fill: none; stroke: #0b5be0; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
-.home-card-title .fill { fill: #d5e8ff; stroke: none; }
+.home-card-title svg { flex: none; width: 1.55em; height: 1.55em; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.home-card-title .fill { fill: #ffffff24; stroke: none; }
 .home-card-title .dot { stroke-width: 3.4; }
 .home-art { position: relative; display: block; overflow: hidden; margin-top: 2.5cqi; aspect-ratio: 672 / 285; border-radius: 16px; }
 .home-art > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -270,11 +276,11 @@ body:has(.home-page) { background: #e4f0ff; }
 .home-current .right { stroke: #35e0ff; }
 @keyframes home-current { from { stroke-dashoffset: 180; } to { stroke-dashoffset: 0; } }
 @keyframes home-current-core { from { stroke-dashoffset: 158; } to { stroke-dashoffset: -22; } }
-.home-card-stats { display: flex; justify-content: space-between; gap: 1cqi; margin-bottom: -1cqi; padding: 1cqi 2cqi 0; font-size: clamp(11px, 2.15cqi, 18px); font-weight: 500; }
+.home-card-stats { display: flex; justify-content: space-between; gap: 1cqi; margin-bottom: -1cqi; padding: 1cqi 2cqi 0; font-size: clamp(11px, 2.2cqi, 18px); font-weight: 450; }
 .home-card-stats > span { display: flex; align-items: center; gap: .4em; min-height: clamp(48px, 11cqi, 88px); }
-.home-card-stats svg { flex: none; width: 1.6em; height: 1.6em; margin-right: .2em; fill: currentColor; color: #0b66e4; }
-.home-card-stats b { font-size: 1.14em; }
-.home-card-stats i { flex: none; width: 1px; margin-block: 2.4cqi; background: #7dbbf5; }
+.home-card-stats svg { flex: none; width: 1.6em; height: 1.6em; margin-right: .2em; fill: currentColor; color: var(--mark); }
+.home-card-stats b { color: var(--ink); font-size: 1.18em; font-weight: 650; }
+.home-card-stats i { flex: none; width: 1px; margin-block: 2.4cqi; background: #cbd5e1; }
 @media (max-width: 1240px) {
   .home-header { flex-wrap: wrap; padding-block: 10px 0; }
   .home-tools { margin-left: auto; }

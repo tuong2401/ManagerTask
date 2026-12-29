@@ -23,13 +23,26 @@ function setRoute(hash) {
   else history.pushState(null, "", location.pathname + location.search);
 }
 
+function routeDepartment() {
+  return Object.hasOwn(DEPARTMENT_ROUTES, location.hash) ? DEPARTMENT_ROUTES[location.hash]() : null;
+}
+
+function isRouteShown() {
+  const dept = routeDepartment();
+  return dept ? view === "department" && activeDeptId === dept.id : view === "overview";
+}
+
 // Chọn trang theo địa chỉ hiện tại, chưa vẽ lại.
 function showRoute() {
-  const dept = Object.hasOwn(DEPARTMENT_ROUTES, location.hash) ? DEPARTMENT_ROUTES[location.hash]() : null;
-  if (dept ? view === "department" && activeDeptId === dept.id : view === "overview") return false;
+  if (isRouteShown()) return;
+  const dept = routeDepartment();
   resetDepartmentView(dept?.id || null);
   view = dept ? "department" : "overview";
-  return true;
+}
+
+function followRoute() {
+  showRoute();
+  render();
 }
 
 function resetDepartmentView(id) {
@@ -75,7 +88,7 @@ function backToOverview() {
 
 // popstate cũng được gọi khi địa chỉ đổi phần sau dấu #.
 window.addEventListener("popstate", () => {
-  if (loaded && currentUser && showRoute()) render();
+  if (loaded && currentUser && !isRouteShown()) followRoute();
 });
 
 function setDeptTab(tab) {

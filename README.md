@@ -13,7 +13,8 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 │   ├── style.css           ← CSS dùng chung
 │   ├── home.css            ← CSS trang chủ
 │   ├── machine-list.css    ← CSS trang danh sách máy (dạng List và Detail)
-│   └── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
+│   ├── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
+│   └── transitions.css     ← CSS hiệu ứng chuyển trang, chuyển tab
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
     ├── 02-data.js               Hằng số + dữ liệu mẫu (seed data)
@@ -36,6 +37,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 18-page-department.js    Trang BỘ PHẬN (Dashboard/Nhân viên/Task/Máy)
     ├── 19-modal-task.js         Modal xem/sửa 1 công việc
     ├── 20-page-login.js         Trang ĐĂNG NHẬP
+    ├── 20-transitions.js        Hiệu ứng chuyển trang, chuyển tab
     └── 21-app.js                Điểm khởi động app — PHẢI nạp SAU CÙNG
 ```
 
