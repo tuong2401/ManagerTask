@@ -12,6 +12,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 ├── css/
 │   ├── style.css           ← CSS dùng chung
 │   ├── home.css            ← CSS trang chủ
+│   ├── machine-list.css    ← CSS dạng List của trang danh sách máy
 │   └── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
