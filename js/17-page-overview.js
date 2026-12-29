@@ -191,9 +191,6 @@ function renderOverviewPage() {
       <nav class="home-nav" aria-label="${machineText("Menu chính", "Main menu")}">
         <button type="button" class="home-nav-item active" aria-current="page" onclick="backToOverview()">${machineText("Trang chủ", "Home")}</button>
         ${renderHomeMenu(machineText("Dự án", "Projects"), "openDepartment(this.dataset.dept,'machines')")}
-        ${renderHomeMenu(machineText("Công việc", "Tasks"), "openDepartment(this.dataset.dept,'tasks')")}
-        ${renderHomeMenu(machineText("Báo cáo", "Reports"), "this.blur();exportExcel(this.dataset.dept)")}
-        ${renderHomeMenu(machineText("Bộ phận", "Departments"), "openDepartment(this.dataset.dept)")}
         ${renderHomeMenu(machineText("Thành viên", "Members"), "openDepartment(this.dataset.dept,'employees')")}
       </nav>
       <div class="home-tools">

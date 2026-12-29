@@ -263,6 +263,28 @@ function employeeRoleClass(role) {
   return "";
 }
 
+function renderEmployeeEditForm(employee) {
+  const levels = ["employee", "dept_manager"];
+  if (["admin", "director"].includes(currentUser?.accessLevel)) levels.push("director");
+  if (!levels.includes(employee.accessLevel)) levels.push(employee.accessLevel);
+  return `
+    <form class="form emp-edit-form" id="employees-${escapeAttr(employee.id)}" tabindex="-1" autocomplete="off" onsubmit="saveEmployeeEdit(event)">
+      <label><span class="field-label">${t("excel_col_emp_code")}</span><input id="f-edit-ecode" value="${escapeAttr(employee.code)}" /></label>
+      <label><span class="field-label">${t("f_emp_name_ph")}</span><input id="f-edit-ename" value="${escapeAttr(employee.name)}" /></label>
+      <label><span class="field-label">${t("f_emp_role_ph")}</span><input id="f-edit-erole" value="${escapeAttr(employee.role || "")}" /></label>
+      <label><span class="field-label">${t("f_emp_access_level")}</span><select id="f-edit-eaccess">
+        ${levels.map((level) => `<option value="${escapeAttr(level)}" ${level === employee.accessLevel ? "selected" : ""}>${
+          { employee: t("role_employee"), dept_manager: t("role_dept_manager"), director: t("role_director") }[level] || escapeHtml(level)}</option>`).join("")}
+      </select></label>
+      <label><span class="field-label">${machineText("Mật khẩu mới", "New password")}</span><input id="f-edit-epass" placeholder="${machineText("Để trống nếu không đổi", "Leave blank to keep the current one")}" /></label>
+      <div id="f-edit-emp-error" class="form-error" role="alert"></div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">${t("btn_save")}</button>
+        <button type="button" onclick="closeEmployeeEdit()">${t("btn_cancel")}</button>
+      </div>
+    </form>`;
+}
+
 function renderDeptEmployeesTab(dept) {
   const emps = deptEmployees(dept.id);
   const leaves = deptLeaves(dept.id)
@@ -272,7 +294,7 @@ function renderDeptEmployeesTab(dept) {
   const empRows = emps.length
     ? emps
         .map(
-          (e) => `
+          (e) => e.id === editingEmpId && hasPermission("employee:edit") ? renderEmployeeEditForm(e) : `
     <div class="emp-row history-destination ${employeeRoleClass(e.role)}" id="employees-${escapeAttr(e.id)}" tabindex="-1">
       <span class="dot" style="background:var(--role-dot, var(--${e.color}))"></span>
       <div class="emp-info">
@@ -280,6 +302,7 @@ function renderDeptEmployeesTab(dept) {
         <div class="emp-role">${escapeHtml(e.role)}</div>
       </div>
       <span class="emp-count mono">${taskCountFor(e.id)}</span>
+      ${hasPermission("employee:edit") ? `<button class="icon-btn" style="margin-left:4px" data-employee="${escapeAttr(e.id)}" onclick="openEmployeeEdit(this.dataset.employee)" title="${t("btn_edit_emp")}" aria-label="${t("btn_edit_emp")}: ${escapeAttr(e.name)}">${ic("pencil")}</button>` : ""}
       ${hasPermission("employee:delete") && (!currentUser || currentUser.id !== e.id) ? `<button class="icon-btn danger" style="margin-left:4px" onclick="deleteEmployee('${e.id}')" aria-label="${t("btn_delete")}">${ic("trash")}</button>` : ""}
     </div>
   `,
@@ -383,7 +406,7 @@ function renderDeptEmployeesTab(dept) {
           ${
             hasPermission("employee:add")
               ? !showEmpForm
-                ? `<button class="small-btn" onclick="showEmpForm=true;render()">${ic("plus")} ${t("btn_add_emp")}</button>`
+                ? `<button class="small-btn" onclick="showEmpForm=true;editingEmpId=null;render()">${ic("plus")} ${t("btn_add_emp")}</button>`
                 : `<div class="form">
                  <input id="f-ecode" placeholder="${t("f_emp_code_ph")}" />
                <input id="f-ename" placeholder="${t("f_emp_name_ph")}" />
