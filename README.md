@@ -87,4 +87,16 @@ Trang chủ mở trang **Thiết kế điện** (`#thiet-ke-dien`) hoặc **Thi�
 
 Hai bộ phận dùng chung danh sách máy: thêm, sửa hoặc xóa máy ở một trang thì trang kia cũng thay đổi. Máy lưu với `departmentId` của Thiết kế điện. Công việc, nhân viên và đơn nghỉ lưu với `departmentId` của từng bộ phận nên tách riêng. Spec cũng tách riêng: `specs` của Thiết kế điện, `mechanicalSpecs` của Thiết kế cơ khí.
 
+Trang danh sách máy có hai tab: dự án đang thực hiện và dự án đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
+
+Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`.
+
 Các tab công việc của Thiết kế cơ khí khai báo ở `MECHANICAL_DEPT_GROUPS` trong `js/18-machine-workspace.js`. Trang này không tạo sẵn công việc.
+
+# Password Đơn hàng
+
+Nút **Đơn hàng** (thêm máy) hỏi password mỗi lần mở form. Lần bấm đầu tiên sẽ cho đặt password; đổi password bằng nút **Đổi password** trong hộp thoại. `tcc/data.orderPassword` chỉ lưu salt và mã băm PBKDF2.
+
+Quên password: xóa trường `orderPassword` trong Firebase Console rồi bấm **Đơn hàng** để đặt lại.
+
+Password được kiểm tra trong trình duyệt nên chỉ chặn thao tác trên giao diện. Người biết lập trình vẫn ghi thẳng vào Firestore được nếu Security Rules cho phép.

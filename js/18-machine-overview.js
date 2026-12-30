@@ -93,8 +93,9 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const info = [
     [machineText("Tên dự án", "Project name"), machine.name],
     [machineText("Khách hàng", "Customer"), machine.customer],
-    [machineText("Mã quản lý Tazmo", "Tazmo management code"), machineFtCode(machine)],
-    [machineText("Mã quản lý Facility", "Facility management code"), machineFaCode(machine)],
+    [machineText("Mã quản lý Tazmo", "Tazmo management code"), machineFaCode(machine)],
+    [machineText("Mã quản lý Facility", "Facility management code"), machineFtCode(machine)],
+    ["Model", machine.model],
     [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
     [machineText("Trạng thái dự án", "Project status"), machineText(...MACHINE_SCHEDULE_STATUSES[overall.status].label)],
     [machineText("Độ ưu tiên", "Priority"), machinePriorityLabel(machine.priority)],
@@ -142,7 +143,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
         ${renderMachineDemoWarning(overall.demo)}
         <div class="mo-bottom">
           <div><strong>${quoting && !mechanical ? machineText("Tiến độ thiết kế báo giá","Quotation design progress") : machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
-          <b class="${overall.demo.days < 0 && overall.demo.remaining ? "late" : ""}" title="${machineCountdownTitle(overall.demo)}">${ic("calendar")} ${machineCountdownText(overall)}</b>
+          <b class="${overall.demo.days < 0 && overall.demo.warning ? "late" : ""}" title="${machineCountdownTitle(overall.demo)}">${ic("calendar")} ${machineCountdownText(overall)}</b>
           ${canEdit ? `<button class="machine-edit-btn" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
         </div>
       </section>

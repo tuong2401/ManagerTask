@@ -22,7 +22,7 @@ let showCompletedMachines = false;
 let taskModalId = null;
 let loginError = "";
 let calEmpId = null;
-let calMonth = new Date(2026, 7, 1); // tháng hiện hành của app (08/2026)
+let calMonth = new Date(); // tháng đang xem trong lịch đi làm
 
 //Sử dụng hàm để luôn lấy nhãn theo ngôn ngữ hiện tại
 function getColLabels() {

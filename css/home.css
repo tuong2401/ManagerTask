@@ -25,10 +25,9 @@ body:has(.home-page) { background: #e4f0ff; }
   box-shadow: 0 1px 8px #0b4fe01a;
   font-size: 14px;
 }
-.home-logo { display: flex; overflow: hidden; align-items: center; flex: none; }
-/* Ảnh logo có khoảng trắng xung quanh chữ nên cắt bớt bằng margin âm. */
-.home-logo img { width: 250px; margin: -18px -28px -18px -31px; mix-blend-mode: multiply; }
-.home-logo span { margin-top: -5px; color: #0a65ad; font-size: 25px; font-weight: 600; line-height: 1; }
+.home-logo { display: flex; align-items: flex-end; gap: 8px; flex: none; }
+.home-logo img { width: 200px; height: auto; }
+.home-logo span { margin-bottom: 3px; color: #1075bd; font-size: 27px; font-weight: 600; line-height: 1; }
 /* Thanh tab là một đường mạch: mỗi tab là một điểm nối, menu con là hai nhánh rẽ ra từ điểm nối đó. */
 .home-nav {
   --trace: #b5d3f5;

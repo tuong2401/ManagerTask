@@ -79,8 +79,9 @@ function historyFieldLabel(field) {
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
-    orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Facility", "Facility management code"], projectCode: ["Mã quản lý Tazmo", "Tazmo management code"],
-    faCode: ["Mã quản lý Facility", "Facility management code"], ftCode: ["Mã quản lý Tazmo", "Tazmo management code"],
+    orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Tazmo", "Tazmo management code"], projectCode: ["Mã quản lý Facility", "Facility management code"],
+    faCode: ["Mã quản lý Tazmo", "Tazmo management code"], ftCode: ["Mã quản lý Facility", "Facility management code"],
+    model: ["Model", "Model"], completed: ["Lưu trữ (dự án đã xong)", "Archived (finished project)"],
     role: ["Chức vụ", "Role"], password: ["Mật khẩu", "Password"], code: ["MSNV", "Employee ID"],
     signatureId: ["Chữ ký", "Signature"],
     fromDate: ["Nghỉ từ", "From"], toDate: ["Nghỉ đến", "To"], reason: ["Lý do", "Reason"],
@@ -385,18 +386,6 @@ function renderDeptEmployeesTab(dept) {
         .join("")
     : `<div class="empty-dash">${t("empty_leaves")}</div>`;
 
-  const calEmpOptions = emps
-    .map(
-      (e) =>
-        `<option value="${e.id}" ${calEmpId === e.id ? "selected" : ""}>${escapeHtml(e.name)}</option>`,
-    )
-    .join("");
-  const locale = currentLang === "en" ? "en-US" : "vi-VN";
-  const monthLabel = calMonth.toLocaleDateString(locale, {
-    month: "long",
-    year: "numeric",
-  });
-
   return `
     <div class="dash-grid employee-dashboard">
       <div class="dash-card">
@@ -475,31 +464,7 @@ function renderDeptEmployeesTab(dept) {
         </div>
       </div>
 
-      <div class="dash-card" style="grid-column:1 / -1">
-        <div class="dash-card-head">${ic("calendar")} ${t("card_attendance_cal")}</div>
-        <div class="employee-section-scroll" tabindex="0">
-        ${
-          emps.length
-            ? `
-          <div class="cal-head">
-            <select onchange="setCalEmp(this.value)" style="min-width:180px">${calEmpOptions}</select>
-            <div style="display:flex;align-items:center;gap:8px">
-              <button class="cal-nav-btn" onclick="calPrevMonth()">‹</button>
-              <span class="cal-month-label">${escapeHtml(monthLabel)}</span>
-              <button class="cal-nav-btn" onclick="calNextMonth()">›</button>
-            </div>
-          </div>
-          ${buildCalendar(calEmpId, calMonth)}
-          <div class="cal-legend">
-            <span><span class="sw" style="background:var(--panel-2);border:1px solid var(--border)"></span>${t("calendar_working")}</span>
-            <span><span class="sw" style="background:var(--amber-soft);border:1px solid var(--amber)"></span>${t("calendar_leave")}</span>
-            <span><span class="sw" style="background:var(--panel-2)"></span>${t("calendar_weekend")}</span>
-          </div>
-        `
-            : `<div class="empty-dash">${t("empty_calendar")}</div>`
-        }
-        </div>
-      </div>
+      ${renderAttendanceCard(emps)}
     </div>
   `;
 }
