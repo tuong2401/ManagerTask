@@ -1,0 +1,93 @@
+/* Report tiến độ: nút xuất report và hộp thoại chọn máy ở Trang chủ. */
+.report-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; white-space: nowrap; font-size: 13px; }
+.report-btn .ic { width: 16px; height: 16px; }
+.department-workspace .report-btn { min-height: 38px; border-color: #9bc6c0; border-radius: 9px; background: #f3fffd; color: #035b52; font-weight: 600; }
+.department-workspace .report-btn:hover:not(:disabled) { background: #dff1ee; }
+.machine-detail-heading .report-btn { min-height: 34px; }
+
+.report-dialog {
+  --report-main: #0a4fc4; --report-ink: #0a3fa6; --report-press: #083f9e; --report-fill: #1593f5;
+  --report-field: #c9d9ee; --report-line: #d5e1f0; --report-row: #e6edf6; --report-rail: #d8e4f3;
+  --report-track: #e6effb; --report-soft: #f4f8fe; --report-hover: #e9f0ff; --report-picked: #e8f1ff;
+  width: min(820px, 96vw);
+  max-width: none;
+  max-height: min(760px, 94dvh);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 64px #0a2f6b4d;
+  color: #0b1b45;
+  font-family: 'Google Sans Flex', 'IBM Plex Sans', 'Segoe UI', sans-serif; /* FONT: cùng họ chữ với Trang chủ */
+  font-size: 14px;
+}
+/* Mở từ trang bộ phận: dùng màu xanh ngọc và họ chữ của trang đó. */
+.report-dialog-department {
+  --report-main: #006c61; --report-ink: #064e4a; --report-press: #005951; --report-fill: #008474;
+  --report-field: #a3c7c8; --report-line: #c6dce1; --report-row: #e0ebec; --report-rail: #cddcdc;
+  --report-track: #dfecec; --report-soft: #f2f9fa; --report-hover: #dff1ee; --report-picked: #e1f4f0;
+  color: #123a39;
+  font-family: inherit;
+}
+.report-dialog::backdrop { background: #0a1f4a80; }
+.report-dialog form { display: flex; flex-direction: column; max-height: inherit; }
+.report-dialog [hidden] { display: none; }
+.report-dialog header { position: relative; padding: 22px 64px 16px 26px; }
+.report-dialog h2 { margin: 0; color: var(--report-ink); font-size: 22px; font-weight: 650; line-height: 1.25; }
+.report-dialog header p { margin: 5px 0 0; color: #4a5a78; line-height: 1.5; }
+.report-dialog .report-close { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; color: #4a5a78; }
+.report-dialog .report-close:hover { background: var(--report-hover); }
+.report-dialog button:focus-visible, .report-dialog input:focus-visible { outline: 2px solid var(--report-main); outline-offset: 2px; }
+.report-filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 26px 14px; }
+.report-search { position: relative; flex: 1 1 260px; }
+.report-search .ic { position: absolute; top: 50%; left: 12px; width: 17px; height: 17px; transform: translateY(-50%); color: var(--report-main); }
+.report-search input { width: 100%; height: 42px; padding-left: 38px; border: 1.5px solid var(--report-field); border-radius: 10px; font-size: 14px; }
+.report-scopes { display: flex; padding: 3px; border-radius: 10px; background: var(--report-track); }
+.report-scopes button { padding: 0 13px; border: 0; border-radius: 8px; background: none; color: #40557a; font-size: 13.5px; font-weight: 500; }
+.report-scopes button[aria-pressed="true"] { background: #fff; color: var(--report-ink); font-weight: 600; box-shadow: 0 1px 3px #0a2f6b33; }
+.report-scopes b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.report-dialog input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--report-main); }
+.report-all { display: flex; align-items: center; gap: 14px; padding: 11px 26px; border-block: 1px solid var(--report-line); background: var(--report-soft); font-weight: 600; cursor: pointer; }
+.report-machines { flex: 1 1 auto; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; }
+.report-machine {
+  display: grid;
+  grid-template-columns: 18px minmax(110px, .8fr) minmax(0, 1.8fr) 124px 128px;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 26px;
+  border-bottom: 1px solid var(--report-row);
+  cursor: pointer;
+}
+.report-machine:hover { background: var(--report-soft); }
+.report-machine:has(:checked) { background: var(--report-picked); }
+.report-machine > span { min-width: 0; overflow-wrap: anywhere; }
+.report-machine small { display: block; color: #5a6880; font-size: 12.5px; font-weight: 400; }
+.report-code { color: var(--report-ink); font-weight: 650; }
+.report-name { font-weight: 500; }
+.report-status { font-size: 13px; font-weight: 600; }
+.report-percent { display: flex; align-items: center; justify-content: flex-end; gap: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.report-percent progress { width: 72px; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--report-rail); appearance: none; }
+.report-percent progress::-webkit-progress-bar { background: var(--report-rail); }
+.report-percent progress::-webkit-progress-value { background: var(--report-fill); }
+.report-percent progress::-moz-progress-bar { background: var(--report-fill); }
+.report-empty { margin: 0; padding: 48px 26px; color: #4a5a78; text-align: center; }
+.report-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 26px; border-top: 1px solid var(--report-line); }
+.report-dialog footer button { min-height: 42px; padding: 0 18px; border-radius: 10px; font-size: 14px; }
+.report-dialog .report-submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 210px; border-color: var(--report-main); background: var(--report-main); color: #fff; font-weight: 600; }
+.report-dialog .report-submit:hover:not(:disabled) { background: var(--report-press); }
+.report-dialog .report-submit:disabled { border-color: #c9d6e8; background: #e3ebf6; color: #51617d; opacity: 1; }
+.report-submit .ic { width: 17px; height: 17px; }
+@media (max-width: 640px) {
+  .report-dialog header { padding-left: 18px; }
+  .report-filters, .report-all, .report-dialog footer { padding-inline: 18px; }
+  .report-scopes { flex: 1 1 auto; }
+  .report-scopes button { flex: 1; min-height: 36px; padding-inline: 4px; font-size: 12.5px; white-space: nowrap; }
+  .report-machine { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 3px 12px; padding: 10px 18px; }
+  .report-name { grid-column: 2; }
+  .report-status { grid-area: 1 / 3; text-align: right; }
+  .report-percent { grid-area: 2 / 3; }
+  .report-percent progress { width: 48px; }
+  .report-dialog .report-submit { flex: 1; min-width: 0; }
+}

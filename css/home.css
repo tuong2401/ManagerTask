@@ -297,8 +297,12 @@ body:has(.home-page) { background: #e4f0ff; }
   .home-nav { padding: 0; background-position: 0 calc(100% - 13px); background-size: 100% 2px; }
   .home-nav::before, .home-nav::after { display: none; }
   .home-page .home-nav-item { gap: 6px; padding-inline: 10px 12px; font-size: 14.5px; }
-  .home-nav .home-menu:last-child .home-popup { left: auto; right: 0; }
+  .home-nav .home-menu:nth-of-type(2) .home-popup { left: auto; right: 0; }
   .home-nav .home-popup button::before, .home-nav .home-menu::after { display: none; }
   .home-page .home-nav .home-popup button { margin-left: 8px; }
   .home-nav .home-popup { min-width: 240px; border-radius: 0 0 16px 16px; }
+}
+/* Màn hình hẹp: bỏ icon để đủ chỗ cho bốn tab. */
+@media (max-width: 480px) {
+  .home-nav-item .ic { display: none; }
 }

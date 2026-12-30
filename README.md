@@ -14,6 +14,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 │   ├── home.css            ← CSS trang chủ
 │   ├── machine-list.css    ← CSS trang danh sách máy (dạng List và Detail)
 │   ├── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
+│   ├── report.css          ← CSS nút xuất report và hộp thoại chọn máy
 │   └── transitions.css     ← CSS hiệu ứng chuyển trang, chuyển tab
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
@@ -30,6 +31,8 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 12-actions-task.js       Thao tác công việc (CRUD) + modal chi tiết
     ├── 13-actions-machine.js    Thao tác máy
     ├── 14-data-tools.js         Khôi phục dữ liệu mẫu & Xuất Excel
+    ├── 14-report.js            Report tiến độ: gom dữ liệu, nút xuất, hộp thoại chọn máy
+    ├── 14-report-excel.js      Dựng file Excel của report (sheet, công thức, biểu đồ)
     ├── 15-donut.js              Hàm dựng biểu đồ donut (SVG)
     ├── 15-gears.js             Bánh răng quay ở tiêu đề trang Thiết kế cơ khí
     ├── 16-dashboard.js          Khối Dashboard dùng chung (Tổng quan + Bộ phận)
@@ -92,6 +95,23 @@ Trang danh sách máy có hai tab: dự án đang thực hiện và dự án đ�
 Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`.
 
 Các tab công việc của Thiết kế cơ khí khai báo ở `MECHANICAL_DEPT_GROUPS` trong `js/18-machine-workspace.js`. Trang này không tạo sẵn công việc.
+
+# Report tiến độ (Excel)
+
+- **Danh sách máy** của mỗi bộ phận: nút **Report** mở hộp thoại chọn máy, file chỉ gồm công việc của bộ phận đó.
+- **Trang của một máy**: nút **Report** tạo file một sheet cho máy đó, chỉ gồm công việc của bộ phận đang mở.
+- **Trang chủ**: nút **Report** mở hộp thoại chọn máy, file gồm công việc của cả hai bộ phận.
+
+Tên file (ngày dạng `YYYYMMDD`):
+
+| Nơi xuất | Một máy | Tất cả máy | Chọn vài máy |
+| --- | --- | --- | --- |
+| Trang chủ | `Report_FA#2601_20261230.xlsx` | `Report_AllOrder_20261230.xlsx` | `Report_3Orders_20261230.xlsx` |
+| Bộ phận | `Report_ThietKeDien_FA#2601_20261230.xlsx` | `Report_ThietKeDien_AllOrder_20261230.xlsx` | `Report_ThietKeDien_3Orders_20261230.xlsx` |
+
+Mỗi máy một sheet, tên sheet là mã Tazmo; máy chưa có mã dùng mã Facility, rồi tới tên máy. Các nhóm không đưa vào report khai báo ở `REPORT_EXCLUDED_GROUPS` trong `js/14-report.js`.
+
+Sheet máy và Overview nối với nhau bằng công thức. `js/vendor/` chứa ExcelJS 4.4.0 và JSZip 3.10.1 (giấy phép MIT), chỉ được nạp khi xuất report lần đầu.
 
 # Password Đơn hàng
 
