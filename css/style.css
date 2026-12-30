@@ -946,16 +946,6 @@
 .task-progress-cell input:disabled {
   opacity: 1;
 }
-.machine-spec-list {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.machine-spec-list .toolbar,
-.machine-spec-list .machine-work-form {
-  margin-bottom: 0;
-}
 .priority-select {
   width: 100%;
   min-width: 0;
@@ -1112,17 +1102,6 @@
 
 .machine-drawing-folder-row .form-error:not(:empty) {
   flex-basis: 100%;
-}
-
-.purchase-schedule-folder {
-  margin-top: 6px;
-}
-
-.machine-task-rows .purchase-schedule-folder > a {
-  display: inline-block;
-  padding: 3px 8px;
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .folder-setup-dialog { width: min(540px, 96vw); }

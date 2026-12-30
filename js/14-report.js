@@ -1,51 +1,130 @@
 /* =====================================================================
-   14-report.js — Report tiến độ bằng Excel: gom dữ liệu, nút xuất và hộp thoại chọn máy
-   Phần trình bày file Excel nằm ở 14-report-excel.js.
+   14-report.js — Report tiến độ theo file mẫu của khách: ghép công việc vào dòng của mẫu, nút xuất và hộp thoại chọn máy
+   Phần điền file Excel nằm ở 14-report-excel.js.
    ===================================================================== */
 
-// Các nhóm không phải nội dung công việc nên không đưa vào report (tab Nhật ký chỉ liệt kê lại mốc của công việc).
-const REPORT_EXCLUDED_GROUPS = ["spec", "meetings"];
+// Cuộc họp không tính vào tiến độ ở hộp thoại chọn máy, giống trang Tổng quan.
+const REPORT_EXCLUDED_GROUPS = ["meetings"];
+const REPORT_STATUS_COLORS = { quote: "6A4C93", doing: "1075BD", done: "2E8B57", late: "C0392B", empty: "7A8794" };
 let reportBusy = false;
 
-/* ===================== DỮ LIỆU ===================== */
-function reportDepartment(key) {
-  const mechanical = key === "mechanical";
-  const dept = mechanical ? mechanicalDepartment() : electricalDepartment();
-  return dept && { key, dept, owner: machineText(...HOME_DEPARTMENTS[key].title), label: machineText(...(mechanical ? ["Thiết kế cơ khí", "Mechanical design"] : ["Thiết kế điện", "Electrical design"])) };
+/* ===================== GHÉP CÔNG VIỆC VÀO DÒNG CỦA FILE MẪU ===================== */
+// Các dòng của sheet báo cáo được điền từ web. Các dòng khác để trống cho người dùng nhập.
+//   11: 全体配置図, 12: 各部位組立図, 13: 部品図, 14: タイムチャート, 15: 配管系統図, 16: ユーティリティー使用量, 17: 図面検討会,
+//   19: 電気回路図面, 20: 盤装図, 21: 電気購入部品リスト, 22: 電気ソフト図面,
+//   24: 機械加工部品, 25: 機械購入品, 26: 電気購入品, 27: 操作盤組込・製作,
+//   29: 機械組立, 30: 2次側配線, 31: 通電、I/Oチェック, 32: 手動デバッグ, 33: メカ調整, 34: 試運転調整, 35: 立会検査,
+//   37: 出荷・輸送, 52: 完成図書,
+const REPORT_TACHIAI_ROW = 35;
+const REPORT_DELIVERY_ROW = 37;
+
+// Tab có một mục report: mọi công việc trong tab vào cùng dòng. Tab có nhiều mục (Lắp ráp, Hàng mua, Test máy, Spec) theo reportRow của công việc có sẵn.
+const REPORT_TAB_ROWS = {
+  electrical: { mechanical: 20, electrical: 19, electricalList: 21, meetings: 17, shipping: 52 },
+  mechanical: { drawingLayout: 11, drawing3d: 12, drawingDetail: 13, timeChart: 14, piping: 15, utility: 16, meetings: 17, shipping: 52 },
+};
+const reportTabRow = (deptId, tab) => REPORT_TAB_ROWS[isMechanicalDept(deptId) ? "mechanical" : "electrical"][tab] || 0;
+
+// Trả về số dòng của mẫu, hoặc 0 khi công việc không vào report: chỉ những tab và công việc có sẵn đã khai báo mới được điền,
+// công việc tự thêm trong tab có nhiều mục không được đoán theo tên.
+function reportRowOf(task) {
+  return machineDefaultTask(task)?.reportRow || reportTabRow(task.departmentId, machineTaskTab(task));
 }
 
+// Cùng một dòng có thể có công việc mẫu cũ của Thiết kế điện và công việc mẫu mới của Thiết kế cơ khí.
+// Bên chưa nhập gì được bỏ qua để không kéo % xuống.
+function reportRowTasks(items) {
+  const isOld = (task) => !isMechanicalDept(task.departmentId) && Boolean(machineDefaultTask(task, MACHINE_OLD_DEFAULT_TASKS));
+  const usedOld = items.some((task) => isOld(task) && !isUntouchedTask(task));
+  const kept = items.filter((task) => !isUntouchedTask(task) ||
+    !(isOld(task) || (usedOld && isMechanicalDept(task.departmentId) && machineDefaultTask(task))));
+  return kept.length ? kept : items;
+}
+
+const reportDaysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+
+// Ký hiệu theo chú thích của mẫu: ◎ sớm hơn kế hoạch, ○ đúng kế hoạch, △ trễ trong 1 tuần, × trễ hơn 1 tuần.
+// Trễ tính từ deadline của việc chưa xong, hoặc từ ngày bắt đầu của việc chưa làm. Việc xong không tính trễ vì web không lưu ngày xong thực tế.
+function reportSymbol(items, today) {
+  const late = Math.max(0, ...items.filter((task) => !isTaskFinished(task)).flatMap((task) => [
+    taskDueDate(task) ? reportDaysBetween(taskDueDate(task), today) : 0,
+    task.startDate && !taskProgress(task) && task.status !== "doing" ? reportDaysBetween(task.startDate, today) : 0,
+  ]));
+  if (late) return late <= 7 ? "△" : "×";
+  const { start, end } = reportDates(items);
+  const finished = items.every(isTaskFinished);
+  if (finished) return end && end > today ? "◎" : "○";
+  if (!items.some((task) => taskProgress(task) || isTaskStarted(task))) return "";
+  return start && start > today ? "◎" : "○";
+}
+
+function reportDates(items) {
+  return { start: earliestStartDate(items), end: items.map(taskDueDate).filter(Boolean).sort().at(-1) || "" };
+}
+
+// Ngày giao hàng, và Tachiai khi máy chưa có công việc Tachiai: web không có %, nên chỉ ghi 100% khi máy đã xong.
+const reportDateRow = (machine, date) => ({ start: date, end: date, symbol: "", percent: machine.completed ? 100 : null });
+
+// Lấy công việc của cả hai bộ phận. Dòng thiếu ngày hoặc thiếu % được định dạng có điều kiện của file mẫu tô đỏ.
+function reportMachineRows(machine, today) {
+  const groups = {};
+  for (const dept of reportDepartments()) {
+    for (const task of deptTasks(dept.id)) {
+      if (task.machineId !== machine.id || !isMachineStageTask(machine, task)) continue;
+      const row = reportRowOf(task);
+      if (row) (groups[row] ||= []).push(task);
+    }
+  }
+  const rows = {};
+  // Tachiai dự tính không đưa vào report, vì khách chưa xác nhận ngày đó.
+  if (!isQuoteMachine(machine)) {
+    if (machine.machineTestDate) rows[REPORT_TACHIAI_ROW] = reportDateRow(machine, machine.machineTestDate);
+    if (machine.deliveryDate) rows[REPORT_DELIVERY_ROW] = reportDateRow(machine, machine.deliveryDate);
+  }
+  for (const [row, all] of Object.entries(groups)) {
+    // Công việc Tachiai chưa nhập ngày thì lấy ngày Tachiai của máy.
+    const tachiai = Number(row) === REPORT_TACHIAI_ROW ? machine.machineTestDate || "" : "";
+    const items = reportRowTasks(all).map((task) => tachiai
+      ? { ...task, startDate: task.startDate || tachiai, deadline: taskDueDate(task) || tachiai } : task);
+    rows[row] = { ...reportDates(items), symbol: reportSymbol(items, today), percent: machineProgress(items).percent };
+  }
+  return rows;
+}
+
+// Tên sheet là Số PO. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy.
+// Excel giới hạn 31 ký tự, cấm []:*?/\ và không phân biệt hoa thường khi so trùng tên; chừa chỗ cho đuôi 工程表. Tên trùng được thêm (2), (3).
+function nameReportSheets(list) {
+  const limit = 31 - REPORT_GANTT_SUFFIX.length;
+  const used = new Set();
+  for (const machine of list) {
+    const base = reportText(machine.poNumber || machine.tazmo || machine.facility || machine.name).replace(/[[\]:*?/\\\n\t]/g, "-").replaceAll("'", "’")
+      .trim().slice(0, limit).trim() || "PO";
+    let name = base;
+    const names = () => [name, name + REPORT_GANTT_SUFFIX].map((text) => text.toLowerCase());
+    for (let number = 2; names().some((text) => used.has(text)); number++) {
+      const suffix = ` (${number})`;
+      name = base.slice(0, limit - suffix.length) + suffix;
+    }
+    names().forEach((text) => used.add(text));
+    machine.sheetName = name;
+  }
+}
+
+function buildReportData(list) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const machines = list.map((machine) => ({
+    name: machine.name || "", poNumber: machine.poNumber || "", tazmo: machineFaCode(machine), facility: machineFtCode(machine),
+    rows: reportMachineRows(machine, today),
+  }));
+  nameReportSheets(machines);
+  return { machines, today };
+}
+
+/* ===================== TIẾN ĐỘ Ở HỘP THOẠI CHỌN MÁY ===================== */
 function reportDepartments(deptId) {
-  const list = [reportDepartment("electrical"), reportDepartment("mechanical")].filter(Boolean);
-  return deptId ? list.filter((item) => item.dept.id === deptId) : list;
-}
-
-function reportStats(items, archived) {
-  const count = (...keys) => items.filter((task) => keys.includes(statusInfo(task.status).key)).length;
-  return {
-    total: items.length, percent: machineProgress(items).percent,
-    done: count("done", "closed"), doing: count("doing"), todo: count("todo"), pending: count("pending"),
-    late: archived ? 0 : items.filter(isOverdue).length,
-  };
-}
-
-function reportGroups(department, machine) {
-  const groups = department.key === "mechanical" ? MECHANICAL_DEPT_TASK_GROUPS
-    : isQuoteMachine(machine) ? Object.keys(MACHINE_QUOTE_GROUPS) : MACHINE_TASK_GROUPS;
-  return groups.filter((group) => !REPORT_EXCLUDED_GROUPS.includes(group));
-}
-
-function reportTask(task, group, today, archived) {
-  const due = taskDueDate(task);
-  const finished = isTaskFinished(task);
-  const status = statusInfo(task.status).key;
-  const color = { done: "done", closed: "done", doing: "doing", pending: "pending", todo: "dim" }[status];
-  const title = task.assembly ? `${task.title}\n${machineText("Cụm", "Assembly")}: ${task.assembly}` : task.title;
-  return {
-    title, pic: taskPicName(task), assigned: taskPicName(task) !== t("unassigned"),
-    start: task.startDate, end: task.endDate, deadline: task.deadline, notes: task.notes || "",
-    percent: taskProgress(task), status: machineStatusLabel(status, group), color: REPORT_COLORS[color],
-    days: finished || archived || !due ? null : Math.round((Date.parse(due) - Date.parse(today)) / 86400000),
-  };
+  const list = [electricalDepartment(), mechanicalDepartment()].filter(Boolean);
+  return deptId ? list.filter((dept) => dept.id === deptId) : list;
 }
 
 // Trạng thái chung khi report gồm hai bộ phận: chỉ hoàn thành khi mọi bộ phận có công việc đều xong, trễ khi một bên trễ.
@@ -58,125 +137,29 @@ function reportMachineStatus(progresses) {
   return keys.every((key) => key === "empty") ? "empty" : "doing";
 }
 
-function reportMachine(machine, departments, today) {
-  const archived = Boolean(machine.completed);
-  const quoting = isQuoteMachine(machine);
-  const parts = departments.map(({ key, dept, label, owner }) => {
-    const all = deptTasks(dept.id).filter((task) => task.machineId === machine.id && isMachineStageTask(machine, task));
-    const items = all.filter((task) => !REPORT_EXCLUDED_GROUPS.includes(task.machineGroup));
-    const categories = reportGroups({ key }, machine).map((group) => {
-      const rows = orderedMachineTasks(machine, group, items.filter((task) => isMachineTabTask(task, group)));
-      return { key: group, label: machineGroupLabel(group), items: rows, stats: reportStats(rows, archived),
-        tasks: rows.map((task) => reportTask(task, group, today, archived)) };
-    }).filter((category) => category.tasks.length);
-    return { key, label, owner, items, categories, stats: reportStats(items, archived), progress: machineDeliveryProgress(machine, items, dept.id) };
+function reportMachineSummary(machine, departments) {
+  const parts = departments.map((dept) => {
+    const items = deptTasks(dept.id).filter((task) => task.machineId === machine.id && isMachineStageTask(machine, task) &&
+      !REPORT_EXCLUDED_GROUPS.includes(task.machineGroup));
+    return { items, progress: machineDeliveryProgress(machine, items, dept.id) };
   });
-  const items = parts.flatMap((part) => part.items);
-  const statusKey = reportMachineStatus(parts.map((part) => part.progress));
-  const statusColors = { quote: "quote", doing: "doing", done: "done", late: "late", empty: "empty" };
-  const status = { key: statusKey, label: machineText(...MACHINE_SCHEDULE_STATUSES[statusKey].label), color: REPORT_COLORS[statusColors[statusKey]] };
-  const tachiai = machineDemoDate(machine);
-  const delivery = quoting ? "" : machine.deliveryDate || "";
-  const showDays = delivery && !["done", "empty"].includes(statusKey);
-  const deliveryDays = showDays ? Math.round((Date.parse(delivery) - Date.parse(today)) / 86400000) : null;
-  const start = earliestStartDate(items);
+  const status = reportMachineStatus(parts.map((part) => part.progress));
   return {
-    name: machine.name || "—", tazmo: machineFaCode(machine), facility: machineFtCode(machine), customer: machine.customer || "",
-    departments: parts, stats: reportStats(items, archived), status, tachiai, delivery, deliveryDays,
-    info: [
-      { label: machineText("Mã Tazmo", "Tazmo code"), value: machineFaCode(machine) },
-      { label: machineText("Mã Facility", "Facility code"), value: machineFtCode(machine) },
-      { label: "Model", value: machine.model },
-      { label: machineText("Khách hàng", "Customer"), value: machine.customer },
-      { label: machineText("Số lượng máy", "Quantity"), value: Number(machine.quantity ?? 1) || machine.quantity },
-      { label: "Option", value: machineOptions(machine).join(", ") },
-      { label: machineText("Trạng thái", "Status"), value: status.label, color: status.color },
-      { label: machineText("Độ ưu tiên", "Priority"), value: machinePriorityLabel(machine.priority) },
-      { label: machineText("Nhận đơn hàng", "Order received"), value: reportDate(machine.orderReceivedDate), format: REPORT_DATE },
-      { label: machineText("Bắt đầu", "Start"), value: reportDate(start), format: REPORT_DATE },
-      { label: "Tachiai", value: reportDate(tachiai.date), format: tachiai.estimated ? REPORT_DATE_ESTIMATED : REPORT_DATE },
-      { label: machineText("Ngày giao hàng", "Delivery date"), value: reportDate(delivery), format: REPORT_DATE },
-    ],
-  };
-}
-
-// Tên sheet là mã Tazmo. Máy chưa có mã dùng mã Facility, rồi tới tên máy.
-// Excel giới hạn 31 ký tự, cấm []:*?/\ (dấu nháy đơn đổi thành ’ vì ExcelJS không escape trong vùng in lặp lại) và không phân biệt hoa thường khi so trùng tên; tên trùng được thêm (2), (3).
-function nameReportSheets(list, reserved = []) {
-  const used = new Set([...reserved, "history"].map((name) => name.toLowerCase()));
-  for (const machine of list) {
-    const base = reportText(machine.tazmo || machine.facility || machine.name).replace(/[[\]:*?/\\!\n\t]/g, "-").replaceAll("'", "’")
-      .trim().slice(0, 31).trim() || machineText("Máy", "Machine");
-    let name = base;
-    for (let number = 2; used.has(name.toLowerCase()); number++) {
-      const suffix = ` (${number})`;
-      name = base.slice(0, 31 - suffix.length) + suffix;
-    }
-    used.add(name.toLowerCase());
-    machine.sheetName = name;
-  }
-}
-
-function buildReportData(list, deptId, withOverview) {
-  const now = new Date();
-  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-  const departments = reportDepartments(deptId);
-  const reported = list.map((machine) => reportMachine(machine, departments, today));
-  nameReportSheets(reported, withOverview ? [REPORT_OVERVIEW_NAME] : []);
-  const allItems = reported.flatMap((machine) => machine.departments.flatMap((part) => part.items));
-  const total = reportStats(allItems, false);
-  total.late = reported.reduce((sum, machine) => sum + machine.stats.late, 0);
-  const categories = departments.flatMap((department) => {
-    const parts = reported.flatMap((machine) => machine.departments.filter((part) => part.key === department.key));
-    const order = [...new Set([...Object.keys(MACHINE_QUOTE_GROUPS), ...(department.key === "mechanical" ? MECHANICAL_DEPT_TASK_GROUPS : MACHINE_TASK_GROUPS)])];
-    return order.map((group) => {
-      const found = parts.flatMap((part) => part.categories.filter((category) => category.key === group));
-      const stats = reportStats(found.flatMap((category) => category.items), false);
-      stats.late = found.reduce((sum, category) => sum + category.stats.late, 0);
-      return { key: department.key + ":" + group, departmentKey: department.key, department: department.label,
-        // Nhóm báo giá trùng tên với bộ phận nên ghi rõ giai đoạn.
-        label: Object.hasOwn(MACHINE_QUOTE_GROUPS, group) ? `${machineText("Báo giá", "Quotation")}: ${machineGroupLabel(group)}` : machineGroupLabel(group), stats };
-    }).filter((category) => category.stats.total);
-  });
-  const statusLabels = { todo: [], doing: [], pending: [], done: [] };
-  const groups = new Set([...MACHINE_TASK_GROUPS, ...MECHANICAL_DEPT_TASK_GROUPS]);
-  for (const { key } of STATUS_OPTS) {
-    const target = statusLabels[key === "closed" ? "done" : key];
-    for (const group of groups) {
-      const label = machineStatusLabel(key, group);
-      if (!target.includes(label)) target.push(label);
-    }
-  }
-  const progressNote = machineText("Tiến độ là trung bình % của tất cả công việc, làm tròn xuống. Report không gồm Spec & tài liệu, Họp & trao đổi và Nhật ký.",
-    "Progress is the average % of all tasks, rounded down. Specs & documents, Meetings & discussion and the Journal are not included.");
-  const estimatedNote = machineText(`* Ngày Tachiai dự tính, tính bằng ngày giao hàng trừ ${MACHINE_DEMO_DAYS_BEFORE_DELIVERY} ngày.`,
-    `* Estimated Tachiai date: ${MACHINE_DEMO_DAYS_BEFORE_DELIVERY} days before delivery.`);
-  const lateNote = machineText("Việc quá hạn: công việc chưa xong đã qua deadline. Máy trễ tiến độ: đã quá ngày giao, hoặc có công việc chưa xong đã quá hạn hay có hạn sau ngày giao.",
-    "Overdue task: unfinished and past its deadline. Behind schedule: the delivery date has passed, or an unfinished task is overdue or due after the delivery date.");
-  return {
-    machines: reported, departments, categories, stats: total, statusLabels, withOverview,
-    scope: departments.map((department) => department.label).join(machineText(" và ", " and ")),
-    reportedAt: { date: today, time: `${pad2(now.getHours())}:${pad2(now.getMinutes())}` },
-    notes: {
-      overview: [progressNote, lateNote, ...(reported.some((machine) => machine.tachiai.estimated) ? [estimatedNote] : [])],
-      machine: (machine) => [progressNote, ...(machine.tachiai.estimated ? [estimatedNote] : [])],
-    },
+    status: { label: machineText(...MACHINE_SCHEDULE_STATUSES[status].label), color: REPORT_STATUS_COLORS[status] },
+    percent: machineProgress(parts.flatMap((part) => part.items)).percent,
   };
 }
 
 /* ===================== XUẤT FILE ===================== */
-// Trang chủ: Report_<đơn hàng>_<ngày>. Bộ phận: Report_<bộ phận>_<đơn hàng>_<ngày>.
-// <đơn hàng> là mã Tazmo khi report một máy, AllOrder khi report tất cả, hoặc số máy đã chọn, ví dụ 3Orders.
-function reportFileName(report, deptId, all) {
-  const plain = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").replaceAll("Đ", "D")
-    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-").trim().replace(/\s+/g, "-");
-  const words = plain(report.scope).split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join("");
-  const orders = all ? "AllOrder" : report.machines.length === 1 ? plain(report.machines[0].sheetName) : report.machines.length + "Orders";
-  return ["Report", ...(deptId ? [words] : []), orders, report.reportedAt.date.replaceAll("-", "")].join("_") + ".xlsx";
+// Một máy: tên dự án. Nhiều máy: Report_All_<ngày>, mỗi máy hai sheet.
+function reportFileName({ machines, today }) {
+  if (machines.length > 1) return `Report_All_${today.replaceAll("-", "")}.xlsx`;
+  const name = reportText(machines[0].name).replace(/[<>:"/\\|?*\n\t]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 150).replace(/[. ]+$/, "");
+  return (name || machines[0].sheetName) + ".xlsx";
 }
 
-// deptId rỗng: report chung của hai bộ phận. all: report tất cả đơn hàng (chỉ dùng để đặt tên file). Trả về true khi đã tạo file.
-async function exportReport(list, { deptId = "", single = false, all = false, button } = {}) {
+// Trả về true khi đã tạo file.
+async function exportReport(list, button) {
   if (reportBusy || !list.length) return false;
   if (!hasPermission("data:export")) { alert(t("err_perm_export")); return false; }
   reportBusy = true;
@@ -185,11 +168,11 @@ async function exportReport(list, { deptId = "", single = false, all = false, bu
   try {
     // Nạp thư viện trước để dữ liệu và giờ report là lúc file được tạo.
     await loadReportLibraries();
-    const report = buildReportData(list, deptId, !single);
+    const report = buildReportData(list);
     const blob = await buildReportFile(report);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = reportFileName(report, deptId, all);
+    link.download = reportFileName(report);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     return true;
@@ -206,7 +189,7 @@ async function exportReport(list, { deptId = "", single = false, all = false, bu
 function exportMachineReport(id, button) {
   const machine = machineById(id);
   if (!isDeptMachine(machine)) return;
-  return exportReport([machine], { deptId: activeDeptId, single: true, button });
+  return exportReport([machine], button);
 }
 
 function renderDepartmentReportButton(dept) {
@@ -228,7 +211,7 @@ const REPORT_SCOPES = {
   all: ["Tất cả", "All"],
 };
 
-// deptId rỗng: mở từ Trang chủ, report chung hai bộ phận. Có deptId: chỉ report công việc của bộ phận đó.
+// deptId rỗng: mở từ Trang chủ. Có deptId: danh sách hiện tiến độ của bộ phận đó, còn file report luôn gồm cả hai bộ phận.
 function openReportDialog(deptId = "") {
   if (!hasPermission("data:export")) { alert(t("err_perm_export")); return; }
   const all = deptMachines(electricalDepartment().id);
@@ -237,8 +220,7 @@ function openReportDialog(deptId = "") {
     machineCodeCollator.compare(machineFaCode(a), machineFaCode(b)) || machineCodeCollator.compare(a.name || "", b.name || ""));
   const departments = reportDepartments(deptId);
   const initialScope = deptId ? machineListTab : "active";
-  const today = leaveToday();
-  const summaries = new Map(list.map((machine) => [machine.id, reportMachine(machine, departments, today)]));
+  const summaries = new Map(list.map((machine) => [machine.id, reportMachineSummary(machine, departments)]));
   const selected = new Set();
   const inScope = (machine, scope) => scope === "all" || machineListTabOf(machine) === scope;
   const count = (scope) => list.filter((machine) => inScope(machine, scope)).length;
@@ -248,12 +230,9 @@ function openReportDialog(deptId = "") {
   dialog.setAttribute("aria-labelledby", "report-dialog-title");
   dialog.innerHTML = `<form>
     <header>
-      <h2 id="report-dialog-title">${deptId ? machineText(`Report tiến độ ${departments[0].label}`, `${departments[0].label} progress report`)
-        : machineText("Report tiến độ thiết kế", "Design progress report")}</h2>
-      <p>${deptId ? machineText(`Chọn máy cần report. File Excel chỉ gồm công việc của ${departments[0].label}.`,
-        `Choose the machines to report. The Excel file only covers ${departments[0].label} tasks.`)
-        : machineText("Chọn máy cần report. File Excel gồm tiến độ của cả Thiết kế điện và Thiết kế cơ khí.",
-        "Choose the machines to report. The Excel file covers both Electrical and Mechanical design.")}</p>
+      <h2 id="report-dialog-title">${machineText("Report tiến độ", "Progress report")}</h2>
+      <p>${machineText("Chọn máy cần report. File theo mẫu của khách, gồm tiến độ của Thiết kế điện và Thiết kế cơ khí. Tên sheet lấy theo Số PO.",
+        "Choose the machines to report. The file follows the customer template and covers Electrical and Mechanical design. Sheets are named after the PO number.")}</p>
       <button type="button" class="report-close" data-close aria-label="${machineText("Đóng", "Close")}">${ic("x")}</button>
     </header>
     <div class="report-filters">
@@ -267,13 +246,13 @@ function openReportDialog(deptId = "") {
     <label class="report-all"><input type="checkbox"><span></span></label>
     <div class="report-machines">
       ${list.map((machine) => {
-        const { status, stats } = summaries.get(machine.id);
+        const { status, percent } = summaries.get(machine.id);
         return `<label class="report-machine" data-machine="${escapeAttr(machine.id)}">
           <input type="checkbox" value="${escapeAttr(machine.id)}">
           <span class="report-code">${escapeHtml(machineFaCode(machine) || machineText("Chưa có mã", "No code"))}<small>${escapeHtml(machineFtCode(machine) || "—")}</small></span>
-          <span class="report-name">${escapeHtml(machine.name || "—")}<small>${escapeHtml(machine.customer || "")}</small></span>
+          <span class="report-name">${escapeHtml(machine.name || "—")}<small>${escapeHtml([machine.poNumber ? "PO: " + machine.poNumber : machineText("Chưa có Số PO", "No PO number"), machine.customer].filter(Boolean).join(", "))}</small></span>
           <span class="report-status" style="color:#${status.color}">${status.label}</span>
-          <span class="report-percent"><progress max="100" value="${stats.percent}" aria-label="${machineText("Tiến độ", "Progress")}"></progress>${stats.percent}%</span>
+          <span class="report-percent"><progress max="100" value="${percent}" aria-label="${machineText("Tiến độ", "Progress")}"></progress>${percent}%</span>
         </label>`;
       }).join("")}
       <p class="report-empty" role="status" hidden></p>
@@ -335,10 +314,7 @@ function openReportDialog(deptId = "") {
     event.preventDefault();
     // Máy có thể vừa bị người khác xóa trong lúc hộp thoại đang mở.
     const chosen = list.filter((machine) => selected.has(machine.id)).map((machine) => machineById(machine.id)).filter(Boolean);
-    // Chọn đủ mọi máy của một mục (đang thực hiện, đã xong hoặc tất cả) là report tất cả; chỉ một máy thì vẫn đặt tên theo mã.
-    const all = chosen.length > 1 && Object.keys(REPORT_SCOPES).some((key) =>
-      count(key) === chosen.length && chosen.every((machine) => inScope(machine, key)));
-    if (await exportReport(chosen, { deptId, all, button: submit })) dialog.close();
+    if (await exportReport(chosen, submit)) dialog.close();
   };
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);

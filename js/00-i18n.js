@@ -38,6 +38,7 @@ const TRANSLATIONS = {
     "col_end": "Ngày End",
     "col_deadline": "Deadline",
     "col_notes": "Ghi chú",
+    "col_folder_link": "Đường dẫn thư mục",
 
     // --- Overview & Dashboard ---
     "total_tasks": "Tổng task",
@@ -64,7 +65,7 @@ const TRANSLATIONS = {
     "col_progress": "Tiến độ (%)",
     "err_task_progress": "Nhập số nguyên từ 0 đến 100.",
     "tab_machines": "List máy đang work",
-    "tab_machines_tech": "Danh sách máy",
+    "tab_machines_tech": "Danh sách đơn hàng",
     "tab_machines_office": "Hạng mục / Dự án",
     "btn_add_task": "Thêm công việc",
     "filter_all_emp": "Tất cả nhân viên",
@@ -270,6 +271,7 @@ const TRANSLATIONS = {
     "col_end": "End Date",
     "col_deadline": "Deadline",
     "col_notes": "Notes",
+    "col_folder_link": "Folder path",
     // --- Overview & Dashboard ---
     "total_tasks": "Total Tasks",
     "overdue": "Overdue",
@@ -294,8 +296,8 @@ const TRANSLATIONS = {
     "tab_tasks": "List Task",
     "col_progress": "Progress (%)",
     "err_task_progress": "Enter a whole number from 0 to 100.",
-    "tab_machines": "Machine List",
-    "tab_machines_tech": "Machine list",
+    "tab_machines": "Order List",
+    "tab_machines_tech": "Order list",
     "tab_machines_office": "Projects / Categories",
     "btn_add_task": "Add Task",
     "filter_all_emp": "All employees",

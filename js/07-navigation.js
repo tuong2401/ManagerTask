@@ -64,6 +64,7 @@ function resetDepartmentView(id) {
   editingMachine = false;
   editingMachineSpecId = null;
   machineTaskDraft = null;
+  editingFolderLink = "";
   calEmpId = deptEmployees(id)[0]?.id ?? null;
 }
 
@@ -95,6 +96,7 @@ window.addEventListener("popstate", () => {
 
 function setDeptTab(tab) {
   if (tab !== "machines") machineTaskDraft = null;
+  editingFolderLink = "";
   deptTab = tab;
   render();
 }

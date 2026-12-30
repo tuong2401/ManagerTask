@@ -75,11 +75,13 @@ function historyFieldLabel(field) {
     machineGroup: ["Nhóm công việc", "Task group"], assembly: ["Cụm", "Assembly"], groupName: ["Tên nhóm", "Group name"],
     machineTestDate: ["Ngày Tachiai", "Tachiai date"], defaultTasksCreated: ["Tạo công việc có sẵn", "Default tasks added"],
     testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"], purchasingTasksCreated: ["Tạo công việc hàng mua có sẵn", "Default purchasing tasks added"],
+    reportTasksCreated: ["Tạo công việc có sẵn theo report", "Default report tasks added"], mechanicalDeptTasksCreated: ["Tạo công việc cơ khí có sẵn", "Default mechanical tasks added"],
     mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
+    manager: ["Quản lý chính", "Main manager"], masterListPath: ["Đường dẫn Master List", "Master List path"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
-    orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Tazmo", "Tazmo management code"], projectCode: ["Mã quản lý Facility", "Facility management code"],
+    orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Tazmo", "Tazmo management code"], projectCode: ["Mã quản lý Facility", "Facility management code"], poNumber: ["Số PO", "PO number"],
     faCode: ["Mã quản lý Tazmo", "Tazmo management code"], ftCode: ["Mã quản lý Facility", "Facility management code"],
     model: ["Model", "Model"], completed: ["Lưu trữ (dự án đã xong)", "Archived (finished project)"],
     role: ["Chức vụ", "Role"], password: ["Mật khẩu", "Password"], code: ["MSNV", "Employee ID"],
@@ -87,7 +89,11 @@ function historyFieldLabel(field) {
     fromDate: ["Nghỉ từ", "From"], toDate: ["Nghỉ đến", "To"], reason: ["Lý do", "Reason"],
     formDetails: ["Đơn nghỉ", "Leave"], dayCount: ["Số ngày", "Days"], team: ["Tổ", "Team"],
     fromTime: ["Từ giờ", "Start time"], toTime: ["Đến giờ", "End time"],
-    folder: ["Thư mục", "Folder"], description: ["Mô tả", "Description"],
+    folder: ["Thư mục", "Folder"], folderLink: ["Đường dẫn thư mục", "Folder path"], folderLinks: ["Đường dẫn thư mục", "Folder path"],
+    purchaseElectrical: ["Hàng mua điện", "Electrical purchases"], purchaseMachining: ["Hàng gia công cơ khí", "Machined parts"], purchaseMechanical: ["Hàng mua cơ khí", "Mechanical purchases"],
+    shortageElectrical: SHORTAGE_LIST_LABEL, shortageMechanical: SHORTAGE_LIST_LABEL,
+    electricalShortageStatus: ["Trạng thái hàng thiếu (điện)", "Missing parts status (electrical)"], mechanicalShortageStatus: ["Trạng thái hàng thiếu (cơ khí)", "Missing parts status (mechanical)"],
+    description: ["Mô tả", "Description"],
   };
   return field.split(" · ").map((key) => Object.hasOwn(labels, key) ? machineText(...labels[key]) : key).join(" · ");
 }
@@ -105,6 +111,8 @@ function historyValue(change, detail, side) {
     case "assigneeId": return employeeById(value)?.name || value;
     case "machineId": return machineById(value)?.name || value;
     case "machineGroup": return machineGroupLabel(value);
+    case "electricalShortageStatus":
+    case "mechanicalShortageStatus": return Object.hasOwn(SHORTAGE_STATUSES, value) ? machineText(...SHORTAGE_STATUSES[value].label) : value;
   }
   return /(?:Date|deadline)$/.test(detail.field) && /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDate(value) : String(value);
 }
@@ -159,8 +167,7 @@ function openTaskLocation(id) {
     const machine = machineById(task.machineId);
     deptTab = "machines";
     selectWorkspaceMachine(task.machineId);
-    const group = machineTaskGroups(machine).includes(task.machineGroup) ? task.machineGroup : "other";
-    setMachineDetailTab(group);
+    setMachineDetailTab(machineTaskTab(task));
     target = document.getElementById("machine-task-" + id);
   } else {
     openTaskSummary("total");
@@ -184,9 +191,17 @@ function openHistoryTarget(row) {
     if (!isDeptMachine(machineById(id))) return;
     deptTab = "machines";
     selectWorkspaceMachine(id);
-    if (field.startsWith(SPEC_HISTORY_LABELS[machineSpecsField()] + " · ") || (field.startsWith("spec") && !isMechanicalDept())) setMachineDetailTab("spec");
-    else if (field.startsWith("folderLinks · mechanical")) setMachineDetailTab("mechanical");
-    else if (field.startsWith("folderLinks · electrical")) setMachineDetailTab("electrical");
+    if (field.startsWith(SPEC_HISTORY_LABELS[machineSpecsField()] + " · ") ||
+        (!isMechanicalDept() && (field.startsWith("spec") || field === "folderLinks · spec"))) setMachineDetailTab("spec");
+    else {
+      const tabs = Object.keys(machineDetailTabs(machineById(id)));
+      const folderKey = field.startsWith("folderLinks · ") ? field.split(" · ")[1] : "";
+      const tab = field === "masterListPath" ? tabs.find((key) => ["masterList", "purchasing"].includes(key))
+        : folderKey.startsWith("shortage") || field.endsWith("ShortageStatus") ? tabs.find((key) => key === SHORTAGE_LIST_KEY)
+        : folderKey.startsWith("purchase") ? "purchasing"
+        : folderKey && tabs.find((key) => DRAWING_FOLDER_TYPES[key]?.some((type) => type.key === folderKey));
+      if (tab) setMachineDetailTab(tab);
+    }
     return;
   }
   if (type === "departments") return setDeptTab("dashboard");
@@ -217,8 +232,7 @@ function renderChangeHistory(dept) {
   });
   const rows = changeHistory.slice()
     .sort((a, b) => b.createdAt - a.createdAt)
-    .flatMap((entry) => entry.changes.filter((change) => change.departmentId === dept.id ||
-      (change.type === "machines" && change.departmentId === machineOwnerId(dept.id)))
+    .flatMap((entry) => entry.changes.flatMap(splitHistoryChange).filter((change) => change.departmentId === dept.id)
       .flatMap((change) => {
         const details = change.details || [{
           field: "", before: change.action === "delete" ? change.label : "",
@@ -241,7 +255,7 @@ function renderChangeHistory(dept) {
     <div class="summary-heading">
       ${ic("clipboard")}
       <h2>${machineText("Lịch sử thay đổi", "Change history")}</h2>
-      ${canClearChangeHistory() ? `<button type="button" class="machine-late" onclick="clearChangeHistory()" ${clearingChangeHistory ? "disabled" : ""}>${machineText("Xóa toàn bộ lịch sử", "Clear all history")}</button>` : ""}
+      ${canClearChangeHistory() ? `<button type="button" class="machine-late" onclick="clearChangeHistory()" ${clearingChangeHistory ? "disabled" : ""}>${machineText("Xóa lịch sử bộ phận này", "Clear this department's history")}</button>` : ""}
     </div>
     ${historyError ? `<div class="sync-error" role="alert">${machineText("Không tải được lịch sử thay đổi. Kiểm tra kết nối và Security Rules.", "Could not load the change history. Check the connection and Security Rules.")}</div>` : ""}
     ${rows.length ? `<div class="table-wrap history-scroll" tabindex="0" role="region"
@@ -252,6 +266,7 @@ function renderChangeHistory(dept) {
       <tbody>${rows.join("")}</tbody>
     </table></div>` : historyError ? "" : `<div class="empty-table">${historyLoading
       ? machineText("Đang tải lịch sử...", "Loading history...")
+      : historyHasMore ? machineText("Các lần lưu gần đây không có thay đổi của bộ phận này.", "Recent saves have no changes from this department.")
       : machineText("Chưa có lịch sử thay đổi.", "No change history yet.")}</div>`}
     ${historyHasMore ? `<button type="button" onclick="showMoreHistory()">${machineText("Xem lịch sử cũ hơn", "Show older history")}</button>` : ""}
   </section>`;
