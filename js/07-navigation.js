@@ -59,6 +59,8 @@ function resetDepartmentView(id) {
   selectedMachineId = null;
   selectedMachineGroup = "";
   machineSearchQuery = "";
+  machineListTab = "active";
+  orderUnlocked = false;
   editingMachine = false;
   editingMachineSpecId = null;
   machineTaskDraft = null;

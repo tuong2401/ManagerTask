@@ -234,6 +234,7 @@ function applySnapshot(raw) {
   setSyncedData(serverData ? mergeChanges(serverData, syncedData(), remote) : remote);
   serverData = structuredClone(remote);
   serverRevision = raw.revision || 0;
+  orderPassword = raw.orderPassword || null;
   documentHistory = raw.changeHistory || [];
   updateChangeHistory();
   loaded = true;
