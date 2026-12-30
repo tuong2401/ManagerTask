@@ -24,6 +24,23 @@
 }
 .mo h3 { display:flex; gap:10px; align-items:center; margin:0 0 14px; font-size:18px; }
 .mo h3 .ic { width:22px; height:22px; color:var(--ocean); }
+.mo-head { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; margin-bottom:14px; }
+.mo-head h3 { margin:0; }
+.department-workspace .mo-head .machine-edit-btn {
+  position:relative; display:grid; place-items:center; width:44px; height:44px; margin:0; padding:0;
+  border:1px solid #035b52; border-radius:10px; background:#035b52; color:#fff; cursor:pointer;
+}
+/* Chữ mô tả hiện bên trái nút khi rê chuột hoặc khi chọn bằng phím Tab. */
+.mo-head .machine-edit-btn span {
+  position:absolute; right:calc(100% + 10px); top:50%; z-index:2; transform:translateY(-50%); padding:7px 12px; border-radius:7px;
+  background:#0b2927; color:#fff; font-size:13.5px; font-weight:600; line-height:1.3; white-space:nowrap; pointer-events:none; opacity:0; visibility:hidden;
+}
+.mo-head .machine-edit-btn span::after { content:""; position:absolute; left:100%; top:50%; transform:translateY(-50%); border:5px solid transparent; border-left-color:#0b2927; }
+.mo-head .machine-edit-btn:is(:hover, :focus-visible) span { opacity:1; visibility:visible; }
+@media (prefers-reduced-motion: no-preference) { .mo-head .machine-edit-btn span { transition:opacity .12s; } }
+.department-workspace .mo-head .machine-edit-btn .ic { width:22px; height:22px; }
+.department-workspace .mo-head .machine-edit-btn:hover { background:#02463f; color:#fff; filter:none; }
+.department-workspace .mo-head .machine-edit-btn:focus-visible { outline:3px solid #7cc4ba; outline-offset:2px; }
 .mo-info { display:grid; grid-template-columns: 36% 1fr; gap: 5%; }
 .mo-info dl { margin:0; min-width:0; }
 .mo-info dl div { display:grid; grid-template-columns: 36% 1fr; padding:6px 0; border-bottom:1px solid #dee5ea; }
@@ -52,7 +69,6 @@
 .mo-bottom > div { flex:1; min-width:150px; padding:10px; border:1px solid var(--edge); border-radius:12px; }
 .mo-bottom > b { display:flex; align-items:center; gap:6px; background:#e0f3ed; color:#00644f; padding:12px; font-size:18px; border-radius:12px; }
 .mo-bottom > b.late,.overview-status.overdue { color:#b71c1c; background:#ffe3df; }
-.mo-bottom button { align-self:end; }
 .overview-bar { display:flex; gap:10px; align-items:center; min-width:100px; }
 .overview-bar progress { flex:1; min-width:0; width:100%; height:12px; appearance:none; border:0; border-radius:10px; overflow:hidden; background:#d6dfe7; accent-color:var(--green); }
 .overview-bar progress::-webkit-progress-bar { background:#d6dfe7; }

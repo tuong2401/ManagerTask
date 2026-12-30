@@ -134,7 +134,6 @@ const MACHINE_LIST_TABS = {
   done: { label: ["Danh sách các dự án đã xong", "Finished projects"], empty: ["Chưa có dự án đã xong.", "No finished projects yet."] },
 };
 let machineListTab = "active";
-let editingMachine = false;
 let editingMachineSpecId = null;
 let machineTaskDraft = null;
 const collapsedMachineGroups = new Set();
@@ -149,6 +148,8 @@ const MACHINE_PRIORITIES = {
 const MACHINE_SORTS = {
   priority: ["Độ ưu tiên", "Priority"],
   delivery: ["Ngày giao hàng", "Delivery date"],
+  newest: ["Đơn hàng mới nhất", "Newest order"],
+  oldest: ["Đơn hàng cũ nhất", "Oldest order"],
   tazmo: ["Mã Tazmo", "Tazmo code"],
   facility: ["Mã Facility", "Facility code"],
   model: ["Model", "Model"],
@@ -337,7 +338,6 @@ async function selectWorkspaceMachine(id, group = "overview") {
   const addedDefaults = machine && addMachineDefaultTasks(machine, activeDeptId);
   selectedMachineId = id;
   selectedMachineGroup = id ? group : "";
-  editingMachine = false;
   editingMachineSpecId = null;
   machineTaskDraft = null;
   editingFolderLink = "";
@@ -640,10 +640,15 @@ function showFolderSetupDialog(href, isFile = false) {
 async function saveWorkspaceMachine(event) {
   event.preventDefault();
   const dept = departmentById(activeDeptId);
-  const machine = selectedMachineId ? machineById(selectedMachineId) : null;
-  if (!dept || (selectedMachineId && !isDeptMachine(machine, dept.id)) ||
-      !hasPermission(machine ? "machine:toggle" : "machine:add", dept.id) || (!machine && !orderUnlocked)) return;
-  const fields = new FormData(event.currentTarget);
+  const dialog = event.currentTarget.closest(".order-dialog");
+  const machineId = dialog.dataset.machine;
+  const machine = machineId ? machineById(machineId) : null;
+  if (machineId && !isDeptMachine(machine, dept?.id)) {
+    event.currentTarget.querySelector(".form-error").textContent = machineText("Đơn hàng này đã bị xóa nên không lưu được.", "This order was deleted, so it cannot be saved.");
+    return;
+  }
+  if (!dept || !hasPermission(machine ? "machine:toggle" : "machine:add", dept.id) || (!machine && !orderUnlocked)) return;
+  const fields = machine ? mergedOrderFields(event.currentTarget, machine) : new FormData(event.currentTarget);
   const name = fields.get("name").trim();
   const quantity = Number(fields.get("quantity"));
   const groupName = fields.get("groupName").trim();
@@ -686,14 +691,14 @@ async function saveWorkspaceMachine(event) {
   else {
     const newMachine = { id: uid("m"), departmentId: machineOwnerId(dept.id), completed: false, ...details, ...(groupName && { groupName }) };
     setMachinePriority(newMachine, fields.get("priority"));
-    machines.push(newMachine);
+    machines.unshift(newMachine);
     addMachineDefaultTasks(newMachine);
     if (mechanicalDepartment()) addMachineDefaultTasks(newMachine, mechanicalDepartment().id);
     machineListTab = "active";
   }
-  editingMachine = false;
   orderUnlocked = false;
   render();
+  dialog.close();
   await saveData();
 }
 
@@ -890,7 +895,14 @@ const machineCodeCollator = new Intl.Collator("vi", { numeric: true, sensitivity
 // Khi sắp xếp theo độ ưu tiên hoặc ngày giao, máy đã hoàn thành luôn nằm cuối để ngày giao đã qua không chiếm đầu trang.
 // Máy chưa có ngày giao (kể cả máy đang báo giá) nằm sau các máy đã có ngày giao.
 function sortMachines(list, progress) {
+  // Thứ tự đã lưu: máy mới nhập nhất ở đầu, trừ những máy người dùng đã kéo đi chỗ khác.
   if (machineSort === "manual") return list;
+  // Theo thứ tự nhập, tức số thứ tự cố định. Máy vừa thêm, chưa được cấp số, là máy mới nhất.
+  if (machineSort === "newest" || machineSort === "oldest") {
+    const direction = machineSort === "newest" ? -1 : 1;
+    const number = (machine) => machine.machineNo ?? Number.MAX_SAFE_INTEGER;
+    return [...list].sort((a, b) => direction * (number(a) - number(b)));
+  }
   const priorities = Object.keys(MACHINE_PRIORITIES);
   const finished = (machine) => Number(isMachineFinished(machine, progress.get(machine.id)));
   const rank = (machine) => priorities.indexOf(machinePriority(machine));
@@ -952,47 +964,201 @@ function addMachineOptionRow(button) {
   button.previousElementSibling.querySelector("input").focus();
 }
 
+// Trưởng phòng của một bộ phận, nhận theo chức vụ ở tab Nhân viên. Chưa ai có chức vụ này thì lấy người có quyền Quản lý bộ phận.
+function departmentHeads(dept) {
+  const members = deptEmployees(dept.id);
+  const heads = members.filter((employee) => {
+    const role = normalizeMachineSearch(employee.role || "");
+    return role.includes("truong phong") && !/\bpho\b/.test(role);
+  });
+  return heads.length ? heads : members.filter((employee) => employee.accessLevel === "dept_manager");
+}
+
+// Máy lưu tên người quản lý chính. Tên đã lưu mà không còn là trưởng phòng vẫn có trong danh sách để không bị mất khi lưu lại.
+function renderMachineManagerOptions(machine) {
+  const saved = machine?.manager || "";
+  const names = new Map();
+  const missing = [];
+  for (const dept of [electricalDepartment(), mechanicalDepartment()].filter(Boolean)) {
+    const heads = departmentHeads(dept);
+    if (!heads.length) missing.push(dept.name);
+    for (const { name } of heads) if (!names.has(name)) names.set(name, `${name} (${dept.name})`);
+  }
+  if (saved && !names.has(saved)) names.set(saved, saved);
+  return `<option value="">${machineText("Chưa chọn", "Not selected")}</option>
+    ${Array.from(names, ([name, label]) => `<option value="${escapeAttr(name)}" ${name === saved ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+    ${missing.map((name) => `<option disabled>${escapeHtml(name)}: ${machineText("chưa có Trưởng phòng ở tab Nhân viên", "no department head in Employees")}</option>`).join("")}`;
+}
+
 function renderWorkspaceMachineForm(machine) {
   const options = machineOptions(machine);
   const suggestions = new Set(["Băng tải", ...deptMachines(activeDeptId).flatMap(machineOptions)]);
   const groupNames = groupMachines(deptMachines(activeDeptId)).map((group) => group.name).filter(Boolean);
   return `
-    <form class="task-form machine-work-form" onsubmit="saveWorkspaceMachine(event)">
-      <div class="machine-fields">
+    <form class="task-form machine-work-form machine-order-form" onsubmit="saveWorkspaceMachine(event)">
+      <fieldset class="machine-form-section">
+        <legend>${machineText("Đơn hàng", "Order")}</legend>
+        <div class="machine-form-grid">
         <label>${machineText("Tên máy", "Machine name")}<input name="name" required value="${escapeAttr(machine?.name || "")}"></label>
+        <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
+        <label>${machineText("Quản lý chính", "Main manager")}<select name="manager">${renderMachineManagerOptions(machine)}</select></label>
         <label>${machineText("Tên nhóm", "Group name")}<input name="groupName" list="machine-group-suggestions" value="${escapeAttr(machine?.groupName || "")}">
           <datalist id="machine-group-suggestions">
             ${groupNames.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("")}
           </datalist></label>
+        <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
+        <label>${machineText("Độ ưu tiên", "Priority")}<select name="priority">${renderMachinePriorityOptions(machine)}</select></label>
+        </div>
+      </fieldset>
+      <fieldset class="machine-form-section">
+        <legend>${machineText("Mã và model", "Codes and model")}</legend>
+        <div class="machine-form-grid">
         <label>${machineText("Mã quản lý Tazmo", "Tazmo management code")}<input name="po" placeholder="FA#" value="${escapeAttr(machineFaCode(machine))}"></label>
         <label>${machineText("Mã quản lý Facility", "Facility management code")}<input name="projectCode" placeholder="FT-" value="${escapeAttr(machineFtCode(machine))}"></label>
         <label>${machineText("Số PO", "PO number")}<input name="poNumber" value="${escapeAttr(machine?.poNumber || "")}"></label>
         <label>Model<input name="model" value="${escapeAttr(machine?.model || "")}"></label>
-        <label>${machineText("Độ ưu tiên", "Priority")}<select name="priority">${renderMachinePriorityOptions(machine)}</select></label>
-        <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
-        <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
-        <label>${machineText("Quản lý chính", "Main manager")}<input name="manager" value="${escapeAttr(machine?.manager || "")}"></label>
+        </div>
+      </fieldset>
+      <fieldset class="machine-form-section milestones">
+        <legend>${machineText("Mốc thời gian", "Milestones")}</legend>
+        <div class="machine-form-grid">
         <label>${machineText("Ngày thiết kế báo giá", "Quotation design date")}<input name="quoteDate" type="date" value="${escapeAttr(machine?.quoteDate || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
         <label>${machineText("Ngày chốt thiết kế", "Design finalized date")}<input name="designFixedDate" type="date" value="${escapeAttr(machine?.designFixedDate || "")}"></label>
         <label>${machineText("Ngày xuất bản vẽ", "Drawing issue date")}<input name="drawingIssueDate" type="date" value="${escapeAttr(machine?.drawingIssueDate || "")}"></label>
         <label>${machineText("Ngày Tachiai", "Tachiai date")}<input name="machineTestDate" type="date" value="${escapeAttr(machine?.machineTestDate || "")}"></label>
         <label>${machineText("Ngày giao hàng", "Delivery date")}<input name="deliveryDate" type="date" value="${escapeAttr(machine?.deliveryDate || "")}"></label>
-        <div class="machine-options">
-          <span>Option</span>
+        </div>
+      </fieldset>
+      <fieldset class="machine-form-section options">
+        <legend>${machineText("Option", "Options")}</legend>
+        <div class="machine-form-grid">
           <datalist id="machine-option-suggestions">
             ${Array.from(suggestions, (value) => `<option value="${escapeAttr(value)}"></option>`).join("")}
           </datalist>
           ${(options.length ? options : [""]).map(renderMachineOptionRow).join("")}
           <button type="button" onclick="addMachineOptionRow(this)">${ic("plus")} ${machineText("Thêm option", "Add option")}</button>
         </div>
-      </div>
+      </fieldset>
       <div class="form-error" role="alert"></div>
       <div class="machine-actions">
-        <button type="submit" class="btn-primary">${t("btn_save")}</button>
-        <button type="button" onclick="editingMachine=false;render()">${t("btn_cancel")}</button>
+        <span class="order-changes" role="status"></span>
+        <button type="button" data-close>${t("btn_cancel")}</button>
+        <button type="submit" class="btn-primary">${machine ? machineText("Lưu thay đổi", "Save changes") : machineText("Tạo đơn hàng", "Create order")}</button>
+      </div>
+      <div class="machine-actions order-discard" role="alert" hidden>
+        <strong>${machine ? machineText("Bỏ các thay đổi chưa lưu?", "Discard unsaved changes?") : machineText("Bỏ đơn hàng đang nhập?", "Discard this new order?")}</strong>
+        <button type="button" data-discard>${machine ? machineText("Bỏ thay đổi", "Discard changes") : machineText("Bỏ đơn hàng", "Discard order")}</button>
+        <button type="button" class="btn-primary" data-keep>${machine ? machineText("Tiếp tục sửa", "Keep editing") : machineText("Tiếp tục nhập", "Keep entering")}</button>
       </div>
     </form>`;
+}
+
+function orderFieldValue(fields, name) {
+  return JSON.stringify(fields.getAll(name).filter(Boolean));
+}
+
+function changedOrderFields(form) {
+  const fields = new FormData(form);
+  return [...new Set([...form.openedFields.keys(), ...fields.keys()])]
+    .filter((name) => orderFieldValue(fields, name) !== orderFieldValue(form.openedFields, name));
+}
+
+// Trong lúc cửa sổ sửa đang mở, người khác có thể đã lưu mục khác của cùng đơn hàng.
+// Chỉ lấy các mục vừa sửa, mục không đụng tới giữ theo dữ liệu mới nhất.
+function mergedOrderFields(form, machine) {
+  const template = document.createElement("template");
+  template.innerHTML = renderWorkspaceMachineForm(machine);
+  const merged = new FormData(template.content.querySelector("form"));
+  const fields = new FormData(form);
+  for (const name of changedOrderFields(form)) {
+    merged.delete(name);
+    for (const value of fields.getAll(name)) merged.append(name, value);
+  }
+  return merged;
+}
+
+function openMachineEditDialog() {
+  const machine = machineById(selectedMachineId);
+  if (isDeptMachine(machine) && hasPermission("machine:toggle", activeDeptId)) openOrderDialog(machine);
+}
+
+// Chỉ gọi sau khi đã nhập đúng password thêm đơn hàng.
+function openNewOrderDialog() {
+  if (view !== "department" || !hasPermission("machine:add", activeDeptId)) return;
+  orderUnlocked = true;
+  openOrderDialog(null);
+}
+
+// Cửa sổ tạo đơn hàng (machine là null) hoặc sửa đơn hàng. Nền phía sau tối lại và không bấm được. Bấm ra ngoài không đóng cửa sổ,
+// đóng khi còn thay đổi chưa lưu thì hỏi lại.
+function openOrderDialog(machine) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "order-dialog";
+  dialog.dataset.machine = machine?.id || "";
+  dialog.setAttribute("aria-labelledby", "order-dialog-title");
+  dialog.innerHTML = `<header>
+      <h2 id="order-dialog-title" tabindex="-1">${machine ? machineText("Sửa thông tin đơn hàng", "Edit order information") : machineText("Tạo đơn hàng mới", "New order")}</h2>
+      <p>${machine ? `${machineFaCode(machine).trim() ? renderMachineCode(machine) : ""}<span>${escapeHtml(machine.name)}</span>`
+        : `<span>${machineText("Chỉ bắt buộc nhập Tên máy và Số lượng máy.", "Only the machine name and quantity are required.")}</span>`}</p>
+      <button type="button" class="order-dialog-close" data-close aria-label="${machineText("Đóng", "Close")}">${ic("x")}</button>
+    </header>
+    ${renderWorkspaceMachineForm(machine)}`;
+  const form = dialog.querySelector("form");
+  const actions = form.querySelector(".machine-actions");
+  const discard = form.querySelector(".order-discard");
+  form.openedFields = new FormData(form);
+  const askDiscard = (ask) => {
+    actions.hidden = ask;
+    discard.hidden = !ask;
+    if (ask) discard.querySelector("[data-keep]").focus();
+  };
+  const showChanges = () => {
+    askDiscard(false);
+    if (!machine) return;
+    const changed = changedOrderFields(form);
+    const names = changed.map((name) => name === "machineOption" ? "Option"
+      : form.elements.namedItem(name).closest("label").firstChild.textContent.trim());
+    form.querySelectorAll(".machine-form-grid > label").forEach((label) =>
+      label.classList.toggle("changed", changed.includes(label.querySelector("input, select").name)));
+    form.querySelector(".order-changes").textContent = names.length ? `${machineText("Đã đổi", "Changed")}: ${names.join(", ")}` : "";
+  };
+  const requestClose = () => changedOrderFields(form).length ? askDiscard(true) : dialog.close();
+  form.addEventListener("input", showChanges);
+  // Lưu không được thì cuộn tới dòng báo lỗi, chạy sau onsubmit của form.
+  form.addEventListener("submit", () => form.querySelector(".form-error").scrollIntoView({ block: "center" }));
+  // Thêm hoặc xóa dòng option không phát sự kiện input.
+  new MutationObserver(showChanges).observe(form.querySelector(".options .machine-form-grid"), { childList: true });
+  dialog.querySelectorAll("[data-close]").forEach((button) => { button.onclick = requestClose; });
+  discard.querySelector("[data-discard]").onclick = () => dialog.close();
+  discard.querySelector("[data-keep]").onclick = () => {
+    askDiscard(false);
+    dialog.querySelector("h2").focus();
+  };
+  // Chặn từ keydown: Chrome vẫn đóng dialog ở lần nhấn Esc thứ hai dù sự kiện cancel đã bị chặn.
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    requestClose();
+  });
+  dialog.addEventListener("cancel", (event) => {
+    if (event.target !== dialog) return;
+    event.preventDefault();
+    requestClose();
+  });
+  // Nút Back của trình duyệt rời khỏi trang đang mở.
+  const leave = () => dialog.close();
+  window.addEventListener("popstate", leave);
+  dialog.onclose = () => {
+    window.removeEventListener("popstate", leave);
+    dialog.remove();
+    orderUnlocked = false;
+    document.querySelector(machine ? ".mo-head .machine-edit-btn" : ".machine-list-heading .btn-primary")?.focus({ preventScroll: true });
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  // Sửa: chưa chọn ô nào để không gõ nhầm. Tạo mới: chọn sẵn ô Tên máy.
+  (machine ? dialog.querySelector("h2") : form.elements.namedItem("name")).focus();
 }
 
 // Tên trạng thái theo từng tab. Mỗi trạng thái có tên riêng để phân biệt được trong combobox.
@@ -1301,14 +1467,15 @@ function renderMachineTaskRows(items, group) {
   const showProgress = group !== "meetings";
   const columns = ["col_task", "col_pic", "excel_col_start", "col_deadline", "col_status"];
   if (showProgress) columns.push("col_progress");
+  const canDelete = items.some(canDeleteTask);
   const showFolder = group === "purchasing";
   if (showFolder) columns.push("col_folder_link");
   columns.push("col_notes");
   const members = deptEmployees(activeDeptId);
   const canMove = items.length > 1 && hasPermission("task:edit", activeDeptId);
   return `<div class="table-wrap"><table class="machine-task-rows ${showFolder ? "with-folder" : ""}">
-    <thead><tr>${canMove ? `<th scope="col" aria-label="${machineText("Thứ tự", "Order")}"></th>` : ""}${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}</tr></thead>
-    <tbody>${!items.length ? `<tr><td colspan="${columns.length}" class="empty-table">${t("no_tasks_table")}</td></tr>` : ""}
+    <thead><tr>${canMove ? `<th scope="col" aria-label="${machineText("Thứ tự", "Order")}"></th>` : ""}${columns.map((key) => `<th scope="col">${t(key)}</th>`).join("")}${canDelete ? `<th scope="col" aria-label="${t("btn_delete")}"></th>` : ""}</tr></thead>
+    <tbody>${!items.length ? `<tr><td colspan="${columns.length + 1}" class="empty-table">${t("no_tasks_table")}</td></tr>` : ""}
     ${items.map((task) => {
     const overdue = isOverdue(task);
     const fixedPic = machineGroupPic(task.machineGroup);
@@ -1341,6 +1508,8 @@ function renderMachineTaskRows(items, group) {
       <td class="machine-notes-cell"><textarea rows="1" aria-label="${t("col_notes")}" placeholder="${t("notes_placeholder")}"
         ${canEditTaskNotes(task) ? "" : "disabled"}
         onchange="updateField(this.closest('tr').dataset.task,'notes',this.value)">${escapeHtml(task.notes || "")}</textarea></td>
+      ${canDelete ? `<td class="machine-delete-cell">${canDeleteTask(task) ? `<button type="button" class="icon-btn danger" data-task="${escapeAttr(task.id)}"
+        title="${t("btn_delete")}" aria-label="${t("btn_delete")}: ${escapeAttr(task.title)}" onclick="deleteTask(this.dataset.task)">${ic("trash")}</button>` : ""}</td>` : ""}
     </tr>`;
   }).join("")}</tbody></table></div>`;
 }
@@ -1627,27 +1796,35 @@ function renderMachineTrace({ percent, done, total, late }) {
   </span>`;
 }
 
-function renderMachineListCard(dept, item, progress, query, canMove, number) {
+// Mã Tazmo vẽ như ống đánh số đầu dây. Một đơn hàng có thể có nhiều mã FA#, mỗi mã một ống.
+function renderMachineCode(machine) {
+  const codes = machineFaCode(machine).trim().split(/[\s,;/、]+(?=FA)/i).filter(Boolean);
+  if (!codes.length) return "—";
+  return `<span class="machine-codes" title="${machineText("Mã quản lý Tazmo", "Tazmo code")}">${
+    codes.map((code) => `<span class="machine-code">${escapeHtml(code)}</span>`).join("")}</span>`;
+}
+
+function renderMachineListCard(dept, item, progress, query, canMove) {
   const searchText = machineSearchText(item);
   const dueAlert = machineDueAlert(progress);
   const canEdit = hasPermission("machine:toggle", dept.id);
-  const field = (label, value, wide) => `<span class="machine-field ${wide ? "wide" : ""}"><small>${label}</small><span>${value}</span></span>`;
+  const field = (label, value) => `<span class="machine-field"><small>${label}</small><span>${value}</span></span>`;
   return `<div class="machine-entry machine-tile ${dueAlert && `machine-due-${dueAlert}`}" id="machine-entry-${escapeAttr(item.id)}" data-machine="${escapeAttr(item.id)}"
     ${canMove ? `onpointerdown="startMachineDrag(event,this.dataset.machine)"` : ""} data-search-text="${escapeAttr(searchText)}" ${searchText.includes(query) ? "" : "hidden"}>
     <button type="button" class="machine-list-card machine-entry-open" data-machine="${escapeAttr(item.id)}"
       onclick="selectWorkspaceMachine(this.dataset.machine)">
       <span class="machine-tile-head">
-        <strong class="machine-name"><span class="machine-number" title="${machineText("Số thứ tự", "Number")}">${number}</span>${escapeHtml(item.name)}</strong>
+        <span class="machine-tile-codes">${renderMachineCode(item)}${machineFtCode(item) ? `<span title="${machineText("Mã quản lý Facility", "Facility code")}">${escapeHtml(machineFtCode(item))}</span>` : ""}</span>
         ${renderMachineScheduleBadge(progress.status)}
       </span>
+      <strong class="machine-name">${item.machineNo ? `<span class="machine-number" title="${machineText("Số thứ tự", "Number")}">${item.machineNo}</span>` : ""}${escapeHtml(item.name)}</strong>
       <span class="machine-tile-fields">
-        ${field(machineText("Mã quản lý Tazmo", "Tazmo code"), escapeHtml(machineFaCode(item) || "—"))}
-        ${field(machineText("Mã quản lý Facility", "Facility code"), escapeHtml(machineFtCode(item) || "—"))}
-        ${field("Model", escapeHtml(item.model || "—"))}
+        ${field(machineText("Quản lý chính", "Main manager"), escapeHtml(item.manager || "—"))}
         ${field(machineText("Khách hàng", "Customer"), escapeHtml(item.customer || "—"))}
+        ${field("Model", escapeHtml(item.model || "—"))}
         ${field(machineText("Ngày nhận đơn hàng", "Order received"), fmtDate(item.orderReceivedDate))}
         ${field(machineText("Số lượng máy", "Quantity"), escapeHtml(String(item.quantity ?? 1)))}
-        ${field("Option", escapeHtml(machineOptions(item).join(", ") || "—"), true)}
+        ${field("Option", escapeHtml(machineOptions(item).join(", ") || "—"))}
       </span>
       ${renderMachineTrace(progress)}
       ${renderMachineDemoWarning(progress.demo)}
@@ -1670,7 +1847,7 @@ function renderMachineArchiveButton(item) {
   const title = archived ? machineText("Đưa máy trở lại danh sách đang thực hiện", "Move back to projects in progress")
     : machineText("Máy đã xong: chuyển sang danh sách các dự án đã xong", "Finished: move to the finished projects");
   return `<button type="button" class="machine-archive" data-machine="${escapeAttr(item.id)}" title="${title}"
-    aria-label="${label} ${escapeAttr(item.name)}" onclick="setMachineArchived(this.dataset.machine,${!archived})">${ic(archived ? "restore" : "archive")} ${label}</button>`;
+    aria-label="${label} ${escapeAttr(item.name)}" onclick="setMachineArchived(this.dataset.machine,${!archived})">${ic(archived ? "restore" : "archive")} <span>${label}</span></button>`;
 }
 
 function renderMachineDeleteButton(item) {
@@ -1690,7 +1867,7 @@ function renderMachineRowDemo({ warning, days, remaining, estimated }) {
 }
 
 function renderMachineListHeader(canMove, canEdit, grouped) {
-  const columns = [["STT", "No."], ["Mã Tazmo", "Tazmo code"], ["Mã Facility", "Facility code"], ["Model", "Model"], ["Đơn hàng", "Order"], ["SL", "Qty"],
+  const columns = [["STT", "No."], ["Mã Tazmo", "Tazmo code"], ["Mã Facility", "Facility code"], ["Model", "Model"], ["Quản lý chính", "Main manager"], ["Đơn hàng", "Order"], ["SL", "Qty"],
     ["Ngày nhận đơn hàng", "Order received"], ["Ngày giao", "Delivery"], ["Tiến độ", "Progress"], ["Trạng thái", "Status"]];
   return `<div class="machine-list-columns ${canMove ? "movable" : ""} ${canEdit ? "editable" : ""} ${grouped ? "grouped" : ""}" aria-hidden="true">
     ${canMove ? "<span></span>" : ""}
@@ -1701,20 +1878,21 @@ function renderMachineListHeader(canMove, canEdit, grouped) {
   </div>`;
 }
 
-function renderMachineListRow(dept, item, progress, query, canMove, number) {
+function renderMachineListRow(dept, item, progress, query, canMove) {
   const searchText = machineSearchText(item);
   const dueAlert = machineDueAlert(progress);
   const canEdit = hasPermission("machine:toggle", dept.id);
-  const cell = (label, value) => `<span class="machine-row-cell" data-label="${label}">${value}</span>`;
+  const cell = (label, value) => `<span class="machine-row-cell ${value === "—" ? "blank" : ""}" data-label="${label}">${value}</span>`;
   return `<div class="machine-entry machine-row ${dueAlert && `machine-due-${dueAlert}`} ${canEdit ? "editable" : ""}" id="machine-entry-${escapeAttr(item.id)}" data-machine="${escapeAttr(item.id)}"
     ${canMove ? `onpointerdown="startMachineDrag(event,this.dataset.machine)"` : ""} data-search-text="${escapeAttr(searchText)}" ${searchText.includes(query) ? "" : "hidden"}>
     <span class="machine-entry-grip" title="${machineText("Kéo để đổi thứ tự", "Drag to reorder")}">${ic("grip")}</span>
     <button type="button" class="machine-entry-open machine-row-cells" data-machine="${escapeAttr(item.id)}"
       onclick="selectWorkspaceMachine(this.dataset.machine)">
-      ${cell(machineText("STT", "No."), number)}
-      ${cell(machineText("Mã Tazmo", "Tazmo code"), escapeHtml(machineFaCode(item) || "—"))}
+      ${cell(machineText("STT", "No."), item.machineNo ?? "—")}
+      ${cell(machineText("Mã Tazmo", "Tazmo code"), renderMachineCode(item))}
       ${cell(machineText("Mã Facility", "Facility code"), escapeHtml(machineFtCode(item) || "—"))}
       ${cell("Model", escapeHtml(item.model || "—"))}
+      ${cell(machineText("Quản lý chính", "Main manager"), escapeHtml(item.manager || "—"))}
       <span class="machine-row-name"><strong class="machine-name">${escapeHtml(item.name)}</strong>
         ${item.customer ? `<small>${escapeHtml(item.customer)}</small>` : ""}</span>
       ${cell(machineText("SL", "Qty"), escapeHtml(String(item.quantity ?? 1)))}
@@ -1762,14 +1940,10 @@ function renderMachineList(dept, list, progress, query) {
   const asRows = machineView === "list";
   const canMove = (items) => machineSort === "manual" && items.length > 1 && canEdit;
   const renderItem = asRows ? renderMachineListRow : renderMachineListCard;
-  // STT chạy liên tục theo thứ tự đang hiển thị, qua hết các nhóm.
-  let number = 0;
   const grid = (items) => `<div class="${asRows ? `machine-rows ${canMove(items) ? "movable" : ""}` : "machine-grid"}">${items.map((item) =>
-    renderItem(dept, item, progress.get(item.id), query, canMove(items), ++number)).join("")}</div>`;
+    renderItem(dept, item, progress.get(item.id), query, canMove(items))).join("")}</div>`;
   list = sortMachines(list, progress);
   const groups = groupMachines(list);
-  // Khi tự sắp xếp, máy chưa có nhóm nằm cuối; khi sắp xếp tự động, nhóm có máy đứng đầu được đưa lên trước.
-  if (machineSort === "manual") groups.sort((a, b) => Number(!a.key) - Number(!b.key));
   const header = asRows && list.length ? renderMachineListHeader(groups.some((group) => canMove(group.items)), canEdit, groups.some((group) => group.key)) : "";
   if (!groups.some((group) => group.key)) return header + grid(list);
   return header + groups.map((group) => {
@@ -1787,13 +1961,19 @@ function renderMachineList(dept, list, progress, query) {
   }).join("");
 }
 
+// Ô chọn máy hiện Mã Tazmo. Máy chưa có mã thì hiện tên, máy trùng mã thì thêm tên để phân biệt.
+function machinePickerLabel(machine, list) {
+  const code = machineFaCode(machine).trim();
+  if (!code) return machine.name;
+  return list.some((item) => item.id !== machine.id && machineFaCode(item).trim() === code) ? `${code} (${machine.name})` : code;
+}
+
 function renderMachineWorkspace(dept) {
   const all = deptMachines(dept.id);
   const machine = all.find((item) => item.id === selectedMachineId);
   // Ô chọn máy trong trang chi tiết chỉ liệt kê các máy cùng tab với máy đang mở.
   const list = machinesInListTab(dept.id, machine ? machineListTabOf(machine) : machineListTab);
   if (!machine) {
-    const addingMachine = editingMachine && orderUnlocked && hasPermission("machine:add", dept.id);
     const query = normalizeMachineSearch(machineSearchQuery);
     const progress = machineListProgress(dept, list);
     return `
@@ -1810,10 +1990,9 @@ function renderMachineWorkspace(dept) {
           </select></label>
         ${renderMachineViewSwitch()}
         ${renderDepartmentReportButton(dept)}` : ""}
-        ${hasPermission("machine:add", dept.id) ? `<button class="btn-primary" onclick="toggleOrderForm()">${ic("lock")} ${t("btn_add_machine")}</button>` : ""}
+        ${hasPermission("machine:add", dept.id) ? `<button class="btn-primary" onclick="requestNewOrder()">${ic("lock")} ${t("btn_add_machine")}</button>` : ""}
       </div>
-      <div id="machine-search-results" tabindex="0" aria-label="${t("tab_machines_tech")}" data-editing="${addingMachine}">
-      ${addingMachine ? renderWorkspaceMachineForm(null) : ""}
+      <div id="machine-search-results" tabindex="0" aria-label="${t("tab_machines_tech")}">
       ${renderMachineList(dept, list, progress, query)}
       <div class="empty-table machine-search-empty" role="status" ${!list.length || !query || list.some((item) => machineSearchText(item).includes(query)) ? "hidden" : ""}>
         ${machineText("Không tìm thấy máy phù hợp.", "No matching machines.")}
@@ -1836,8 +2015,8 @@ function renderMachineWorkspace(dept) {
     <div class="machine-detail-header">
     <div class="machine-detail-heading">
       <button type="button" class="machine-back-btn" aria-label="${t("tab_machines_tech")}" title="${t("tab_machines_tech")}" onclick="selectWorkspaceMachine(null)">${ic("back")}</button>
-      <select class="machine-picker" aria-label="${t("col_machine")}" onchange="selectWorkspaceMachine(this.value, selectedMachineGroup)">
-        ${list.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === machine.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
+      <select class="machine-picker" aria-label="${machineText("Mã Tazmo", "Tazmo code")}" title="${escapeAttr(machine.name)}" onchange="selectWorkspaceMachine(this.value, selectedMachineGroup)">
+        ${list.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === machine.id ? "selected" : ""}>${escapeHtml(machinePickerLabel(item, list))}</option>`).join("")}
       </select>
     </div>
     <nav class="view-tabs machine-group-tabs ${isQuoteMachine(machine) ? "machine-quote-tabs" : ""}" aria-label="${machineText("Nhóm công việc", "Work categories")}">

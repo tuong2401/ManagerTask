@@ -35,13 +35,56 @@ async function addTask() {
   render();
   await saveData();
 }
+// Công việc có sẵn là nguồn dữ liệu của file báo cáo nên không được xóa. Công việc mẫu cũ (MACHINE_OLD_DEFAULT_TASKS)
+// và bản trùng của cùng một công việc có sẵn thì xóa được.
+function isLockedDefaultTask(task) {
+  const item = machineDefaultTask(task);
+  if (!item || MACHINE_OLD_DEFAULT_TASKS.includes(item)) return false;
+  return task.id === machineDefaultTaskId(task.machineId, item, isMechanicalDept(task.departmentId)) ||
+    !tasks.some((other) => other !== task && other.machineId === task.machineId &&
+      other.departmentId === task.departmentId && machineDefaultTask(other) === item);
+}
+
+function showTaskLockedDialog(task, row) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "leave-preview folder-setup-dialog task-locked-dialog";
+  dialog.setAttribute("aria-labelledby", "task-locked-title");
+  dialog.innerHTML = `<header><strong id="task-locked-title">${ic("lock")} ${machineText("Không xóa được công việc có sẵn", "This default task cannot be deleted")}</strong></header>
+    <div class="folder-setup-body">
+      <p>${machineText("Công việc này là dữ liệu của file báo cáo:", "The report file uses this task:")}</p>
+      <dl>
+        <div><dt>${t("col_task")}</dt><dd>${escapeHtml(task.title)}</dd></div>
+        <div><dt>${machineText("Mục trong báo cáo", "Report item")}</dt><dd lang="ja">${REPORT_ROWS[row]}</dd></div>
+        <div><dt>${machineText("Vị trí", "Position")}</dt><dd>${machineText(`Dòng ${row} của sheet báo cáo`, `Row ${row} of the report sheet`)}</dd></div>
+      </dl>
+    </div>
+    <footer><button type="button" class="btn-primary" autofocus>${machineText("Đã hiểu", "Got it")}</button></footer>`;
+  dialog.querySelector("footer button").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 async function deleteTask(id) {
   const target = tasks.find((t) => t.id === id);
   if (!canDeleteTask(target)) {
     alert(t("err_perm_del_task"));
     return;
   }
-  if (!confirm("Xoá công việc này?")) return;
+  const row = target.machineId ? reportRowOf(target) : 0;
+  if (row && isLockedDefaultTask(target)) return showTaskLockedDialog(target, row);
+  let message = machineText(`Xóa công việc “${target.title}”?`, `Delete the task “${target.title}”?`);
+  // Công việc mẫu cũ vẫn đang vào report: nói rõ dòng đó còn lấy dữ liệu từ đâu sau khi xóa.
+  if (row && machineDefaultTask(target)) {
+    const others = tasks.filter((task) => task !== target && task.machineId === target.machineId && reportRowOf(task) === row)
+      .map((task) => `“${task.title}” (${departmentById(task.departmentId)?.name || ""})`).join(", ");
+    message += "\n\n" + (others
+      ? machineText(`Công việc này đang vào mục ${REPORT_ROWS[row]} của file báo cáo. Sau khi xóa, mục đó chỉ còn lấy theo ${others}.`,
+        `This task feeds the report item ${REPORT_ROWS[row]}. After deletion, that item only uses ${others}.`)
+      : machineText(`Công việc này đang vào mục ${REPORT_ROWS[row]} của file báo cáo. Sau khi xóa, mục đó sẽ trống.`,
+        `This task feeds the report item ${REPORT_ROWS[row]}. After deletion, that item will be blank.`));
+  }
+  if (!confirm(message)) return;
   tasks = tasks.filter((t) => t.id !== id);
   if (taskModalId === id) taskModalId = null;
   render();

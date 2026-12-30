@@ -160,7 +160,10 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   return `<div class="mo">
     <div class="mo-top">
       <section>
-        <h3>${ic("grid")} ${machineText("Thông tin dự án","Project information")}</h3>
+        <div class="mo-head">
+          <h3>${ic("grid")} ${machineText("Thông tin dự án","Project information")}</h3>
+          ${canEdit ? `<button type="button" class="machine-edit-btn" aria-haspopup="dialog" onclick="openMachineEditDialog()">${ic("pencil")}<span>${machineText("Sửa thông tin đơn hàng", "Edit order information")}</span></button>` : ""}
+        </div>
         <div class="mo-info">
           <img class="mo-art" src="assets/tazmo-machine.jpg" alt="${machineText("Máy TAZMO", "TAZMO machine")}">
           <dl>${info.map(([label,value]) => `<div><dt>${label}</dt><dd>${escapeHtml(String(value || "—"))}</dd></div>`).join("")}</dl>
@@ -174,11 +177,9 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
         <div class="mo-bottom">
           <div><strong>${quoting && !mechanical ? machineText("Tiến độ thiết kế báo giá","Quotation design progress") : machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>
           <b class="${overall.demo.days < 0 && overall.demo.warning ? "late" : ""}" title="${machineCountdownTitle(overall.demo)}">${ic("calendar")} ${machineCountdownText(overall)}</b>
-          ${canEdit ? `<button class="machine-edit-btn" onclick="editingMachine=!editingMachine;render()">Edit</button>` : ""}
         </div>
       </section>
     </div>
-    ${editingMachine && canEdit ? renderWorkspaceMachineForm(machine) : ""}
     <section class="mo-stats">${[total,...stats].map(stat => `<div style="--tone:var(--${stat.color})">
       ${ic(stat.icon)}<span>${stat.label}</span><b>${stat.value}</b></div>`).join("")}${renderMachineReportButton(machine)}</section>
     <div class="mo-main">

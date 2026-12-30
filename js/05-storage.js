@@ -76,7 +76,7 @@ function historyFields(before, after, path = "") {
       }
     } else if (typeof (oldValue ?? newValue) === "object" && (oldValue || newValue)) {
       details.push(...historyFields(oldValue || {}, newValue || {}, field + " · "));
-    } else if (key !== "id") {
+    } else if (key !== "id" && key !== "machineNo") {
       details.push({ field, before: oldValue ?? null, after: newValue ?? null });
     }
   }
@@ -169,6 +169,7 @@ function currentStorageData() {
 // Dữ liệu trên server đã chuẩn hóa ở lần đồng bộ gần nhất. So với bản này để biết phần nào người dùng vừa sửa.
 let serverData = null;
 let serverRevision = 0;
+let machinesNumbered = false;  // false khi dữ liệu trên server chưa được đánh số máy lần nào
 // Snapshot tới trong lúc đang lưu được giữ lại, lưu xong mới xử lý.
 let heldSnapshot = null;
 let runningSave = null;
@@ -234,6 +235,50 @@ function applyElectricalRoster(data, dept) {
     ? { ...task, assigneeId: "" } : task);
 }
 
+/* ---- Số thứ tự máy (machineNo) ----
+   Số chỉ được cấp trong transaction khi lưu nên hai người cùng thêm máy không bị trùng số. Số đã cấp không đổi
+   và không cấp lại khi máy bị xóa: số lớn nhất đã cấp lưu ở trường lastMachineNo của document "data".
+   Máy vừa được cấp số được đưa lên đầu danh sách, nên thứ tự lưu mặc định là máy mới nhất trước. */
+function unnumberedMachines(data) {
+  const dept = electricalDepartment(data.departments);
+  return data.machines.filter((machine) => machine.departmentId === dept?.id && !machine.machineNo);
+}
+
+// addedAt: thời điểm nhập theo lịch sử, chỉ dùng ở lần đánh số đầu tiên. Máy không còn trong lịch sử được coi là nhập trước.
+function numberMachines(data, lastNo, addedAt, storedIds) {
+  const time = (machine) => addedAt?.get(machine.id) ?? addedAt?.get(machine.name) ?? (storedIds.has(machine.id) ? 0 : Infinity);
+  const added = unnumberedMachines(data).map((machine) => ({ machine, time: time(machine) }))
+    .sort((a, b) => a.time === b.time ? 0 : a.time - b.time).map(({ machine }) => machine);
+  for (const machine of added) machine.machineNo = ++lastNo;
+  if (added.length) data.machines = [...added.reverse(), ...data.machines.filter((machine) => !added.includes(machine))];
+  return lastNo;
+}
+
+// Bản ghi lịch sử cũ không có itemId, chỉ có tên máy.
+async function machineAddedTimes() {
+  const entries = [...documentHistory];
+  try {
+    for (let last = null; ;) {
+      const query = historyQuery().limit(400);
+      const page = await (last ? query.startAfter(last) : query).get();
+      if (page.empty) break;
+      last = page.docs.at(-1);
+      entries.push(...page.docs.flatMap((doc) => doc.data().entries || []));
+    }
+  } catch (e) {
+    if (e.code !== "permission-denied") throw e;
+  }
+  const times = new Map();
+  for (const { changes, createdAt } of entries) {
+    for (const change of changes) {
+      if (change.type !== "machines" || change.action !== "add") continue;
+      const key = change.itemId || change.label;
+      times.set(key, Math.min(createdAt, times.get(key) ?? Infinity));
+    }
+  }
+  return times;
+}
+
 function normalizeStorageData(raw) {
   const data = {
     departments: (raw.departments || seedDepartments).map((d) => ({
@@ -293,6 +338,7 @@ function applySnapshot(raw) {
   setSyncedData(serverData ? mergeChanges(serverData, syncedData(), remote) : remote);
   serverData = structuredClone(remote);
   serverRevision = raw.revision || 0;
+  machinesNumbered = raw.lastMachineNo !== undefined;
   orderPassword = raw.orderPassword || null;
   documentHistory = raw.changeHistory || [];
   updateChangeHistory();
@@ -303,11 +349,14 @@ function applySnapshot(raw) {
   if (firstLoad) render();
   else if (before !== historyComparable(syncedData()) || deptTab === "history") renderWhenIdle();
   else if (previousError !== syncError) renderSyncBar();
+  // Lần đầu dùng bản có số thứ tự cố định, hoặc máy được thêm từ trang chưa tải lại bản mới.
+  if (!machinesNumbered || unnumberedMachines(remote).length) saveData();
 }
 
 function initStorage() {
   if (!IS_CONFIGURED) {
     setSyncedData({ ...seedStorageData(), leaveSignatures: [] });
+    numberDemoMachines();
     demoHistoryBaseline = structuredClone(currentStorageData());
     loaded = true;
     render();
@@ -430,7 +479,18 @@ function saveData(deptId = activeDeptId) {
   return queuedSave;
 }
 
+let demoLastMachineNo = 0;
+function numberDemoMachines() {
+  const data = { departments, machines };
+  demoLastMachineNo = numberMachines(data, demoLastMachineNo, null, new Set());
+  machines = data.machines;
+}
+
 async function saveDemoData() {
+  if (unnumberedMachines({ departments, machines }).length) {
+    numberDemoMachines();
+    render();
+  }
   const data = structuredClone(currentStorageData());
   const changes = collectChanges(demoHistoryBaseline || {}, data, historyDeptId);
   demoHistoryBaseline = data;
@@ -488,13 +548,16 @@ async function writeChanges() {
   return Boolean(saved);
 }
 
-function commitChanges(base, local, deptId) {
+async function commitChanges(base, local, deptId) {
   const docRef = db.collection("tcc").doc("data");
   const createdAt = Date.now();
   const actor = LOGIN_ENABLED ? currentUser?.name || "" : "";
+  const addedAt = machinesNumbered ? null : await machineAddedTimes();
   return db.runTransaction(async (transaction) => {
     const raw = (await transaction.get(docRef)).data() || {};
     const data = structuredClone(mergeChanges(base, local, normalizeStorageData(raw)));
+    const storedIds = new Set((raw.machines || []).map((machine) => machine.id));
+    const lastMachineNo = numberMachines(data, raw.lastMachineNo || 0, addedAt, storedIds);
     const usedSignatures = new Set(data.leaveRequests.map((leave) => leave.signatureId));
     data.leaveSignatures = data.leaveSignatures.filter((signature) => usedSignatures.has(signature.id));
     const { leaveSignatures: signatures, ...records } = data;
@@ -502,6 +565,7 @@ function commitChanges(base, local, deptId) {
     // Chỉ ghi những danh sách thực sự thay đổi, kể cả khi chỉ đổi thứ tự.
     const update = Object.fromEntries(Object.entries(data)
       .filter(([key, value]) => historyComparable(raw[key]) !== historyComparable(value)));
+    if (raw.lastMachineNo !== lastMachineNo) update.lastMachineNo = lastMachineNo;
     if (raw.electricalRosterApplied !== 2) update.electricalRosterApplied = 2;
     const oldHistory = raw.changeHistory || [];
     if (historyInDocument) {

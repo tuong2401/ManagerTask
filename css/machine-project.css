@@ -113,3 +113,15 @@
 .shortage-link .folder-link-form { flex: 1 1 320px; max-width: 900px; }
 .shortage-link .master-list-path { flex: 0 1 auto; }
 @media (max-width: 480px) { .shortage-status span { padding-inline: 9px; font-size: 13px; } }
+
+/* Nút xóa ở cuối mỗi công việc, và hộp thoại báo công việc có sẵn không xóa được. */
+.machine-task-rows .machine-delete-cell { width: 1%; padding-inline-start: 0; }
+.department-workspace .machine-delete-cell .icon-btn { width: 34px; height: 34px; border-color: transparent; border-radius: 6px; background: transparent; color: #6b7f7d; }
+.department-workspace .machine-delete-cell .icon-btn:is(:hover, :focus-visible) { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.leave-preview.task-locked-dialog { width: min(480px, 94vw); }
+.task-locked-dialog .btn-primary { border-color: #035b52 !important; background: #035b52 !important; }
+.task-locked-dialog header strong { display: flex; align-items: center; gap: 8px; }
+.task-locked-dialog dl { display: grid; gap: 8px; margin: 14px 0; }
+.task-locked-dialog dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+.task-locked-dialog dt { color: #47605f; }
+.task-locked-dialog dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

@@ -100,9 +100,13 @@ Hai bộ phận dùng chung danh sách máy: thêm, sửa hoặc xóa máy ở m
 
 Trang **Danh sách đơn hàng** có hai tab: dự án đang thực hiện và dự án đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
 
+**Quản lý chính** chọn từ các nhân viên có chức vụ "Trưởng phòng" của hai bộ phận (hàm `departmentHeads`); bộ phận chưa có ai thì lấy người có quyền Quản lý bộ phận. Máy lưu tên người đó ở trường `manager`.
+
 Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`, Số PO của khách lưu ở trường `poNumber`.
 
 Bộ tab của từng máy khai báo ở `MACHINE_GROUPS` (Thiết kế điện) và `MECHANICAL_DEPT_GROUPS` (Thiết kế cơ khí) trong `js/18-machine-workspace.js`; công việc có sẵn ở `MACHINE_DEFAULT_TASKS` và `MECHANICAL_DEPT_DEFAULT_TASKS`, được thêm khi tạo máy hoặc khi mở máy lần đầu ở bộ phận đó. Công việc lưu trước khi đổi bộ tab giữ nguyên dữ liệu, `machineTaskTab` đưa vào tab mới khi hiển thị: LR Cơ khí của Thiết kế điện vào tab Lắp ráp điện, List điện cũ vào tab List điện, nhóm không còn tab vào Công việc khác. Thiết kế cơ khí chỉ hiện tab Spec khi máy đã có spec cơ khí.
+
+Công việc có sẵn là nguồn của file report nên không xóa được: nút xóa hiện hộp thoại nêu mục report tương ứng (`isLockedDefaultTask` trong `js/12-actions-task.js`). Công việc mẫu cũ trong `MACHINE_OLD_DEFAULT_TASKS` và công việc tự thêm thì xóa được.
 
 Tab **Danh sách hàng thiếu** của mỗi bộ phận lưu trạng thái ở `electricalShortageStatus` hoặc `mechanicalShortageStatus` (`missing`, `enough`, trống là chưa cập nhật) và đường dẫn ở `folderLinks`. Tab Tổng quan hiện mục này trong Tiến độ theo hạng mục, không tính vào tiến độ tổng thể và không vào report.
 

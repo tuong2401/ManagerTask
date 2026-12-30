@@ -94,13 +94,7 @@ async function saveOrderPassword(password) {
   return true;
 }
 
-function toggleOrderForm() {
-  if (editingMachine && orderUnlocked) {
-    editingMachine = false;
-    orderUnlocked = false;
-    render();
-    return;
-  }
+function requestNewOrder() {
   if (!hasPermission("machine:add", activeDeptId)) return;
   if (!globalThis.crypto?.subtle) {
     alert(machineText("Trình duyệt chỉ kiểm tra được password khi mở web bằng https.", "The browser can only check the password when the site is opened over https."));
@@ -111,15 +105,6 @@ function toggleOrderForm() {
     return;
   }
   showOrderPasswordDialog(orderPassword ? "enter" : "create");
-}
-
-function openOrderForm() {
-  selectedMachineId = null;
-  editingMachine = true;
-  orderUnlocked = true;
-  render();
-  document.getElementById("machine-search-results").scrollTop = 0;
-  document.querySelector('.machine-work-form input[name="name"]')?.focus();
 }
 
 // mode: "enter" nhập password, "create" đặt password lần đầu, "change" đổi password.
@@ -173,7 +158,7 @@ function showOrderPasswordDialog(mode, message = "") {
       }
       if (!dialog.open) return;
       dialog.close();
-      openOrderForm();
+      openNewOrderDialog();
     } catch {
       fail(machineText("Chưa lưu được password. Kiểm tra kết nối và thử lại.", "Could not save the password. Check the connection and try again."));
     } finally {

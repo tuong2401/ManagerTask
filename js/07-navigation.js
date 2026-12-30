@@ -61,7 +61,6 @@ function resetDepartmentView(id) {
   machineSearchQuery = "";
   machineListTab = "active";
   orderUnlocked = false;
-  editingMachine = false;
   editingMachineSpecId = null;
   machineTaskDraft = null;
   editingFolderLink = "";
@@ -98,5 +97,7 @@ function setDeptTab(tab) {
   if (tab !== "machines") machineTaskDraft = null;
   editingFolderLink = "";
   deptTab = tab;
+  // Bấm tab Danh sách đơn hàng khi đang mở một máy thì về bảng danh sách.
+  if (tab === "machines" && selectedMachineId) return selectWorkspaceMachine(null);
   render();
 }
