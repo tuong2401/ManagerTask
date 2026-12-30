@@ -122,6 +122,9 @@ const MACHINE_PRIORITIES = {
 const MACHINE_SORTS = {
   priority: ["Độ ưu tiên", "Priority"],
   delivery: ["Ngày giao hàng", "Delivery date"],
+  tazmo: ["Mã Tazmo", "Tazmo code"],
+  facility: ["Mã Facility", "Facility code"],
+  model: ["Model", "Model"],
   manual: ["Tự sắp xếp (kéo thả)", "Manual (drag and drop)"],
 };
 const savedMachineSort = localStorage.getItem("machine_sort");
@@ -673,7 +676,15 @@ function renderMachineViewSwitch() {
   </div>`;
 }
 
-// Máy đã hoàn thành luôn nằm cuối để ngày giao đã qua không chiếm đầu trang.
+// Các kiểu sắp xếp theo mã: từ nhỏ tới lớn, số trong mã so theo giá trị; máy chưa nhập mã nằm cuối.
+const MACHINE_CODE_SORTS = {
+  tazmo: machineFaCode,
+  facility: machineFtCode,
+  model: (machine) => machine.model || "",
+};
+const machineCodeCollator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+
+// Khi sắp xếp theo độ ưu tiên hoặc ngày giao, máy đã hoàn thành luôn nằm cuối để ngày giao đã qua không chiếm đầu trang.
 // Máy chưa có ngày giao (kể cả máy đang báo giá) nằm sau các máy đã có ngày giao.
 function sortMachines(list, progress) {
   if (machineSort === "manual") return list;
@@ -683,6 +694,11 @@ function sortMachines(list, progress) {
   const date = (machine) => (!isQuoteMachine(machine) && machine.deliveryDate) || "9999-12-31";
   const byPriority = (a, b) => rank(a) - rank(b);
   const byDate = (a, b) => date(a).localeCompare(date(b));
+  if (Object.hasOwn(MACHINE_CODE_SORTS, machineSort)) {
+    const code = MACHINE_CODE_SORTS[machineSort];
+    return [...list].sort((a, b) => Number(!code(a)) - Number(!code(b)) ||
+      machineCodeCollator.compare(code(a), code(b)) || byPriority(a, b) || byDate(a, b));
+  }
   const [first, second] = machineSort === "delivery" ? [byDate, byPriority] : [byPriority, byDate];
   return [...list].sort((a, b) => finished(a) - finished(b) || first(a, b) || second(a, b));
 }
