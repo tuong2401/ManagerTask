@@ -385,18 +385,6 @@ function renderDeptEmployeesTab(dept) {
         .join("")
     : `<div class="empty-dash">${t("empty_leaves")}</div>`;
 
-  const calEmpOptions = emps
-    .map(
-      (e) =>
-        `<option value="${e.id}" ${calEmpId === e.id ? "selected" : ""}>${escapeHtml(e.name)}</option>`,
-    )
-    .join("");
-  const locale = currentLang === "en" ? "en-US" : "vi-VN";
-  const monthLabel = calMonth.toLocaleDateString(locale, {
-    month: "long",
-    year: "numeric",
-  });
-
   return `
     <div class="dash-grid employee-dashboard">
       <div class="dash-card">
@@ -475,31 +463,7 @@ function renderDeptEmployeesTab(dept) {
         </div>
       </div>
 
-      <div class="dash-card" style="grid-column:1 / -1">
-        <div class="dash-card-head">${ic("calendar")} ${t("card_attendance_cal")}</div>
-        <div class="employee-section-scroll" tabindex="0">
-        ${
-          emps.length
-            ? `
-          <div class="cal-head">
-            <select onchange="setCalEmp(this.value)" style="min-width:180px">${calEmpOptions}</select>
-            <div style="display:flex;align-items:center;gap:8px">
-              <button class="cal-nav-btn" onclick="calPrevMonth()">‹</button>
-              <span class="cal-month-label">${escapeHtml(monthLabel)}</span>
-              <button class="cal-nav-btn" onclick="calNextMonth()">›</button>
-            </div>
-          </div>
-          ${buildCalendar(calEmpId, calMonth)}
-          <div class="cal-legend">
-            <span><span class="sw" style="background:var(--panel-2);border:1px solid var(--border)"></span>${t("calendar_working")}</span>
-            <span><span class="sw" style="background:var(--amber-soft);border:1px solid var(--amber)"></span>${t("calendar_leave")}</span>
-            <span><span class="sw" style="background:var(--panel-2)"></span>${t("calendar_weekend")}</span>
-          </div>
-        `
-            : `<div class="empty-dash">${t("empty_calendar")}</div>`
-        }
-        </div>
-      </div>
+      ${renderAttendanceCard(emps)}
     </div>
   `;
 }
