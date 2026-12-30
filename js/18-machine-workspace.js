@@ -1502,7 +1502,8 @@ function renderMachineWorkspace(dept) {
             ${Object.entries(MACHINE_SORTS).map(([key, label]) =>
               `<option value="${key}" ${key === machineSort ? "selected" : ""}>${machineText(...label)}</option>`).join("")}
           </select></label>
-        ${renderMachineViewSwitch()}` : ""}
+        ${renderMachineViewSwitch()}
+        ${renderDepartmentReportButton(dept)}` : ""}
         ${hasPermission("machine:add", dept.id) ? `<button class="btn-primary" onclick="toggleOrderForm()">${ic("lock")} ${t("btn_add_machine")}</button>` : ""}
       </div>
       <div id="machine-search-results" tabindex="0" aria-label="${t("tab_machines_tech")}" data-editing="${addingMachine}">
@@ -1531,6 +1532,7 @@ function renderMachineWorkspace(dept) {
       <select class="machine-picker" aria-label="${t("col_machine")}" onchange="selectWorkspaceMachine(this.value, selectedMachineGroup)">
         ${list.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === machine.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
       </select>
+      ${renderMachineReportButton(machine)}
     </div>
     <nav class="view-tabs machine-group-tabs ${isQuoteMachine(machine) ? "machine-quote-tabs" : ""}" aria-label="${machineText("Nhóm công việc", "Work categories")}">
       ${Object.keys(tabs).map((key) => `

@@ -196,6 +196,7 @@ function renderOverviewPage() {
           (id) => `${activeProjectCount(id, deptTasks(id))} ${machineText("dự án đang triển khai", "active projects")}`)}
         ${renderHomeMenu("users", machineText("Thành viên", "Members"), "employees",
           (id) => `${deptEmployees(id).length} ${machineText("kỹ sư", "engineers")}`)}
+        ${hasPermission("data:export") ? `<button type="button" class="home-nav-item" aria-haspopup="dialog" onclick="openReportDialog()">${ic("clipboard")}Report</button>` : ""}
       </nav>
       <div class="home-tools">
         ${renderHomeNotifications()}
