@@ -3,7 +3,8 @@
 .report-btn .ic { width: 16px; height: 16px; }
 .department-workspace .report-btn { min-height: 38px; border-color: #9bc6c0; border-radius: 9px; background: #f3fffd; color: #035b52; font-weight: 600; }
 .department-workspace .report-btn:hover:not(:disabled) { background: #dff1ee; }
-.machine-detail-heading .report-btn { min-height: 34px; }
+/* Nút Report của từng máy nằm cuối thanh số liệu ở tab Tổng quan, cao bằng các ô số liệu. */
+.mo-stats .report-btn { padding: 0 20px; border-radius: 12px; font-size: 15px; }
 
 .report-dialog {
   --report-main: #0a4fc4; --report-ink: #0a3fa6; --report-press: #083f9e; --report-fill: #1593f5;

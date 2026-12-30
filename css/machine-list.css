@@ -176,6 +176,23 @@
   white-space: nowrap;
 }
 .machine-archive:hover { background: #dff1ee; }
+/* Chưa có mã Facility và đường dẫn riêng: chữ mờ, gạch đứt. */
+.machine-entry .machine-master-link {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: #034b47;
+  font: 600 14px/1.4 'IBM Plex Sans', sans-serif;
+  text-decoration: underline;
+  text-decoration-color: var(--copper);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.machine-entry .machine-master-link.unset { color: #5d7473; font-weight: 400; text-decoration-style: dashed; text-decoration-thickness: 1px; }
+.machine-entry .machine-master-link:hover { color: #00796c; text-decoration-color: currentColor; }
+.machine-master-link:focus-visible { outline: 2px solid var(--ocean); outline-offset: 2px; border-radius: 3px; }
 .machine-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .machine-number { display: inline-block; margin-right: 8px; color: var(--ink-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
 .machine-number::after { content: "."; }
@@ -206,21 +223,22 @@
    Các cột của hàng tiêu đề và hàng máy dùng chung khai báo ở .machine-row-cells để luôn thẳng nhau. */
 .machine-list-columns,
 .machine-row {
+  --master: 84px;
   --side: 128px;
   --actions: 146px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--side);
+  grid-template-columns: minmax(0, 1fr) var(--master) var(--side);
   align-items: center;
   column-gap: 14px;
   padding-inline: 16px 12px;
   border: 1px solid transparent;
 }
 .machine-list-columns.editable,
-.machine-row.editable { grid-template-columns: minmax(0, 1fr) var(--side) var(--actions); }
-.machine-list-columns.movable { grid-template-columns: 18px minmax(0, 1fr) var(--side) var(--actions); }
+.machine-row.editable { grid-template-columns: minmax(0, 1fr) var(--master) var(--side) var(--actions); }
+.machine-list-columns.movable { grid-template-columns: 18px minmax(0, 1fr) var(--master) var(--side) var(--actions); }
 /* Nhóm chỉ có một máy không kéo được nhưng vẫn chừa cột tay nắm để thẳng với hàng tiêu đề. */
 .machine-list-columns.movable ~ * .machine-row,
-.machine-list-columns.movable ~ .machine-rows .machine-row { grid-template-columns: 18px minmax(0, 1fr) var(--side) var(--actions); }
+.machine-list-columns.movable ~ .machine-rows .machine-row { grid-template-columns: 18px minmax(0, 1fr) var(--master) var(--side) var(--actions); }
 .machine-list-columns:not(.movable) ~ * .machine-row > .machine-entry-grip { display: none; }
 .machine-rows:not(.movable) .machine-entry-grip { visibility: hidden; }
 
@@ -309,8 +327,9 @@
 }
 .machine-due-late .machine-tile-footer { border-color: #e9aaa0; }
 .machine-due-soon .machine-tile-footer { border-color: #dcc25e; }
-/* Ngày giao nằm một dòng riêng, các nút nằm dòng dưới. */
-.machine-tile-delivery { flex: 1 0 100%; order: -1; min-width: 0; }
+/* Ngày giao và Master List nằm một dòng, các nút nằm dòng dưới. */
+.machine-tile-delivery { flex: 1 1 calc(100% - 100px); order: -2; min-width: 0; }
+.machine-tile-footer .machine-master-link { order: -1; }
 .machine-tile-footer .machine-archive { margin-left: auto; }
 .machine-tile-delivery b { font-size: 15px; }
 .machine-tile-delivery b + small { display: inline-block; }
@@ -329,7 +348,7 @@
   }
   .machine-list-columns, .machine-row { --side: 122px; column-gap: 10px; }
 }
-@media (max-width: 1340px) {
+@media (max-width: 1460px) {
   .machine-list-columns { display: none; }
   .machine-row-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 14px; align-items: start; }
   .machine-row-name { grid-column: 1 / span 2; grid-row: 1; }
@@ -344,6 +363,7 @@
   .machine-row .machine-row-cells { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .machine-row-name, .machine-row-status { grid-column: 1 / -1; grid-row: auto; order: -1; }
   .machine-row > .machine-entry-grip { display: none; }
+  .machine-row-master { grid-column: 1 / -1; }
   .machine-list-group .machine-rows { margin-left: 24px; }
   .machine-list-group .machine-row::before { width: 14px; }
   .machine-list-group .machine-row::before,

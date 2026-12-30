@@ -93,6 +93,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const info = [
     [machineText("Tên dự án", "Project name"), machine.name],
     [machineText("Khách hàng", "Customer"), machine.customer],
+    [machineText("Quản lý chính", "Main manager"), machine.manager],
     [machineText("Mã quản lý Tazmo", "Tazmo management code"), machineFaCode(machine)],
     [machineText("Mã quản lý Facility", "Facility management code"), machineFtCode(machine)],
     ["Model", machine.model],
@@ -150,7 +151,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     </div>
     ${editingMachine && canEdit ? renderWorkspaceMachineForm(machine) : ""}
     <section class="mo-stats">${[total,...stats].map(stat => `<div style="--tone:var(--${stat.color})">
-      ${ic(stat.icon)}<span>${stat.label}</span><b>${stat.value}</b></div>`).join("")}</section>
+      ${ic(stat.icon)}<span>${stat.label}</span><b>${stat.value}</b></div>`).join("")}${renderMachineReportButton(machine)}</section>
     <div class="mo-main">
       <section>
         <h3>${ic("list")} ${machineText("Tiến độ theo hạng mục","Progress by category")}</h3>

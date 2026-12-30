@@ -78,6 +78,7 @@ function historyFieldLabel(field) {
     mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
     deliveryDate: ["Ngày giao hàng", "Delivery date"], quantity: ["Số lượng", "Quantity"],
+    manager: ["Quản lý chính", "Main manager"], masterListPath: ["Đường dẫn Master List", "Master List path"],
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
     orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Tazmo", "Tazmo management code"], projectCode: ["Mã quản lý Facility", "Facility management code"],
     faCode: ["Mã quản lý Tazmo", "Tazmo management code"], ftCode: ["Mã quản lý Facility", "Facility management code"],
@@ -185,6 +186,7 @@ function openHistoryTarget(row) {
     deptTab = "machines";
     selectWorkspaceMachine(id);
     if (field.startsWith(SPEC_HISTORY_LABELS[machineSpecsField()] + " · ") || (field.startsWith("spec") && !isMechanicalDept())) setMachineDetailTab("spec");
+    else if (field === "masterListPath") setMachineDetailTab("masterList");
     else if (field.startsWith("folderLinks · mechanical")) setMachineDetailTab("mechanical");
     else if (field.startsWith("folderLinks · electrical")) setMachineDetailTab("electrical");
     return;

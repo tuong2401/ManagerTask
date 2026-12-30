@@ -1,7 +1,7 @@
 // Bản sao của Grant-Folder-Access.bat, chỉ dùng khi mở web bằng file:// (xem downloadFolderSetup).
 // Khi sửa Grant-Folder-Access.bat thì chép lại vào đây.
 const FOLDER_SETUP_SCRIPT = String.raw`@echo off
-rem Thiet lap nut "Mo folder" cho user Windows hien tai. Chi can chay mot lan, khong can quyen Administrator.
+rem Thiet lap nut "Mo folder" va "Mo file" cho user Windows hien tai. Chi can chay mot lan, khong can quyen Administrator.
 rem File chay doc lap: phan sau dong danh dau o cuoi la noi dung Open-MachineFolder.ps1.
 rem Khi sua Open-MachineFolder.ps1 thi chep lai noi dung vao day.
 setlocal
@@ -12,7 +12,7 @@ if errorlevel 1 (
   echo THIET LAP THAT BAI. Chup lai man hinh nay va gui cho nguoi quan ly phan mem.
 ) else (
   echo.
-  echo DA THIET LAP XONG. Quay lai trang web va bam nut mo folder.
+  echo DA THIET LAP XONG. Quay lai trang web va bam lai nut vua chon.
 )
 echo.
 pause
@@ -51,9 +51,10 @@ for ($index = 0; $index -lt $bytes.Length; $index++) {
 $folderPath = [Text.Encoding]::UTF8.GetString($bytes)
 if ($folderPath -notmatch '^[a-zA-Z]:\\[^<>:"|?*/\x00-\x1F]*$') { exit 1 }
 
-if (-not (Test-Path -LiteralPath $folderPath -PathType Container)) {
+$isFile = Test-Path -LiteralPath $folderPath -PathType Leaf
+if (-not $isFile -and -not (Test-Path -LiteralPath $folderPath -PathType Container)) {
     Add-Type -AssemblyName System.Windows.Forms
-    $message = 'Folder unavailable. Check that the network drive is connected.' + [Environment]::NewLine + $folderPath
+    $message = 'File or folder unavailable. Check that the network drive is connected.' + [Environment]::NewLine + $folderPath
     [void][System.Windows.Forms.MessageBox]::Show($message, 'ManagerTask', 'OK', 'Warning')
     exit 1
 }
@@ -61,5 +62,17 @@ if (-not (Test-Path -LiteralPath $folderPath -PathType Container)) {
 $explorerPath = Join-Path ([Environment]::GetFolderPath('Windows')) 'explorer.exe'
 $explorerArgument = '"{0}"' -f $folderPath.TrimEnd('\')
 if ($explorerArgument -match '^"[a-zA-Z]:"$') { $explorerArgument = $folderPath }
+
+# Only document types are opened directly. Any other file is just selected in File Explorer, never run.
+$documentTypes = '.xlsx', '.xlsm', '.xlsb', '.xls', '.csv', '.pdf', '.docx', '.doc'
+if ($isFile) {
+    if ($documentTypes -contains [IO.Path]::GetExtension($folderPath)) {
+        try {
+            Invoke-Item -LiteralPath $folderPath
+            exit
+        } catch { }
+    }
+    $explorerArgument = '/select,"{0}"' -f $folderPath
+}
 Start-Process -FilePath $explorerPath -ArgumentList $explorerArgument
 `;

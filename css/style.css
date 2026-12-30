@@ -1114,6 +1114,17 @@
   flex-basis: 100%;
 }
 
+.machine-master-list h3, .machine-master-list p { margin: 0; }
+.machine-master-list .machine-drawing-folder-row { font-size: 14px; }
+.machine-master-list .machine-drawing-folder-row label { flex: none; font-weight: 600; }
+.machine-master-list .machine-drawing-folder-row input { max-width: 860px; }
+.machine-master-list .machine-drawing-folder-row :is(input, button, a) { box-sizing: border-box; min-height: 38px; font-size: 14px; }
+.machine-master-list .machine-drawing-folder-row :is(button, a) { display: inline-flex; align-items: center; padding: 0 14px; }
+.machine-master-list .machine-drawing-folder-row > a { gap: 7px; border-radius: 8px; text-decoration: none; }
+.machine-master-list .machine-drawing-folder-row > span { color: #47605f; overflow-wrap: anywhere; }
+.machine-master-list form { margin-top: 10px; }
+.machine-master-list p { max-width: 80ch; color: #47605f; font-size: 13px; line-height: 1.5; }
+
 .purchase-schedule-folder {
   margin-top: 6px;
 }

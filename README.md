@@ -76,13 +76,17 @@ Khi lưu, ứng dụng chỉ áp dụng phần vừa sửa lên dữ liệu mớ
 
 Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đặt trường `changeHistory` về danh sách rỗng sau khi xác nhận. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.
 
-# Mở folder trên máy
+# Mở folder và file trên máy
 
-Các nút mở folder dùng link `managertask-folder://` để mở File Explorer, nên mỗi user Windows phải chạy `Grant-Folder-Access.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
+Các nút mở folder và chữ **Master List** dùng link `managertask-folder://` để mở File Explorer hoặc mở file, nên mỗi user Windows phải chạy `Grant-Folder-Access.bat` một lần (không cần quyền Administrator). File này chép `Open-MachineFolder.ps1` vào `%LOCALAPPDATA%\ManagerTask` và đăng ký link.
 
 Trình duyệt không cho trang web tự chạy file hay kiểm tra link đã đăng ký chưa. Vì vậy lần đầu bấm một nút mở folder bất kỳ, trang hiện hộp thoại hướng dẫn tải và chạy file; khi người dùng xác nhận đã chạy xong, trình duyệt đó ghi nhớ cho mọi nút và lần sau mở thẳng folder. Nếu folder không mở, bấm lại nút trong vòng 15 giây để hiện lại hộp thoại.
 
 `Grant-Folder-Access.bat` chứa sẵn nội dung `Open-MachineFolder.ps1` ở cuối file, và `templates/folder-setup.js` là bản sao của file `.bat` để tải được khi mở web bằng `file://`. Khi sửa `Open-MachineFolder.ps1` thì cập nhật cả hai file đó.
+
+Với đường dẫn tới file, script chỉ mở thẳng các loại trong `$documentTypes` (Excel, CSV, PDF, Word). Loại file khác, kể cả `.exe` và `.bat`, chỉ được chọn sẵn trong File Explorer, không chạy. Máy đã chạy `Grant-Folder-Access.bat` bản cũ chỉ mở được folder, nên cần chạy lại bản mới một lần; trang tự hiện hướng dẫn khi bấm vào link mở file lần đầu.
+
+Chữ **Master List** mở File Explorer ở `MASTER_LIST_FOLDER` (khai báo trong `js/18-machine-workspace.js`) với từ khóa là mã Facility, ví dụ `*FT-48447`. Link này dùng giao thức `search-ms:` có sẵn của Windows nên không cần `Grant-Folder-Access.bat`. Máy chưa có mã Facility thì mở folder chung. Máy có nhập đường dẫn riêng ở tab **Master List** (trường `masterListPath`, dùng chung cho hai bộ phận) thì mở đường dẫn đó.
 
 # Hai bộ phận thiết kế
 
@@ -90,7 +94,7 @@ Trang chủ mở trang **Thiết kế điện** (`#thiet-ke-dien`) hoặc **Thi�
 
 Hai bộ phận dùng chung danh sách máy: thêm, sửa hoặc xóa máy ở một trang thì trang kia cũng thay đổi. Máy lưu với `departmentId` của Thiết kế điện. Công việc, nhân viên và đơn nghỉ lưu với `departmentId` của từng bộ phận nên tách riêng. Spec cũng tách riêng: `specs` của Thiết kế điện, `mechanicalSpecs` của Thiết kế cơ khí.
 
-Trang danh sách máy có hai tab: dự án đang thực hiện và dự án đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
+Trang **Danh sách đơn hàng** có hai tab: dự án đang thực hiện và dự án đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
 
 Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`.
 
@@ -98,8 +102,8 @@ Các tab công việc của Thiết kế cơ khí khai báo ở `MECHANICAL_DEPT
 
 # Report tiến độ (Excel)
 
-- **Danh sách máy** của mỗi bộ phận: nút **Report** mở hộp thoại chọn máy, file chỉ gồm công việc của bộ phận đó.
-- **Trang của một máy**: nút **Report** tạo file một sheet cho máy đó, chỉ gồm công việc của bộ phận đang mở.
+- **Danh sách đơn hàng** của mỗi bộ phận: nút **Report** mở hộp thoại chọn máy, file chỉ gồm công việc của bộ phận đó.
+- **Trang của một máy**, tab Tổng quan: nút **Report** ở cuối thanh số liệu tạo file một sheet cho máy đó, chỉ gồm công việc của bộ phận đang mở.
 - **Trang chủ**: nút **Report** mở hộp thoại chọn máy, file gồm công việc của cả hai bộ phận.
 
 Tên file (ngày dạng `YYYYMMDD`):

@@ -15,9 +15,13 @@ const MACHINE_GROUP_PICS = {
   mechanicalLR: ["Bộ phận LR cơ khí", "Mechanical LR department"],
   electricalLR: ["Bộ phận LR điện", "Electrical LR department"],
 };
+// Tab Master List không chứa công việc nên không nằm trong MACHINE_GROUPS; luôn đứng ngay sau tab Spec.
+const MASTER_LIST_LABEL = ["Master List", "Master List"];
+const addMasterListTab = (groups) => Object.fromEntries(Object.entries(groups).flatMap(([key, label]) =>
+  key === "spec" ? [[key, label], ["masterList", MASTER_LIST_LABEL]] : [[key, label]]));
 const MACHINE_DETAIL_TABS = {
   overview: ["Tổng quan", "Overview"],
-  ...MACHINE_GROUPS,
+  ...addMasterListTab(MACHINE_GROUPS),
   journal: ["Nhật ký", "Journal"],
 };
 const MACHINE_TASK_GROUPS = Object.keys(MACHINE_GROUPS).filter((key) => key !== "spec");
@@ -35,7 +39,7 @@ const MECHANICAL_DEPT_GROUPS = {
 };
 const MECHANICAL_DEPT_TABS = {
   overview: MACHINE_DETAIL_TABS.overview,
-  ...MECHANICAL_DEPT_GROUPS,
+  ...addMasterListTab(MECHANICAL_DEPT_GROUPS),
   journal: MACHINE_DETAIL_TABS.journal,
 };
 const MECHANICAL_DEPT_TASK_GROUPS = Object.keys(MECHANICAL_DEPT_GROUPS).filter((key) => key !== "spec");
@@ -47,7 +51,8 @@ const MACHINE_QUOTE_GROUPS = {
   quoteElectrical: ["Thiết kế điện", "Electrical design"],
   quotation: ["Bảng báo giá", "Quotation"],
 };
-const MACHINE_QUOTE_TABS = { overview: MACHINE_DETAIL_TABS.overview, ...MACHINE_QUOTE_GROUPS };
+// Giai đoạn báo giá không có tab Spec nên Master List nằm cuối.
+const MACHINE_QUOTE_TABS = { overview: MACHINE_DETAIL_TABS.overview, ...MACHINE_QUOTE_GROUPS, masterList: MASTER_LIST_LABEL };
 const MECHANICAL_DRAWING_SECTIONS = {
   layout: { label: ["Bản vẽ Layout", "Layout drawings"] },
   detail: { label: ["Bản vẽ chi tiết", "Detail drawings"] },
@@ -97,6 +102,8 @@ const DRAWING_FOLDER_TYPES = {
 };
 // Folder chứa file quản lý kỳ hạn hàng mua, dùng chung cho mọi máy. Đổi vị trí folder thì sửa ở đây.
 const PURCHASE_SCHEDULE_FOLDER = "Z:\\THIET_KE\\TK_DIEN\\List_Taz_Machine\\0.Quan_Ly_Hang_Mua";
+// Folder chứa Master List của mọi đơn hàng. Đổi vị trí folder thì sửa ở đây.
+const MASTER_LIST_FOLDER = "Z:\\CadRegister\\Tazmo Viet Nam Work\\MASTER LIST";
 
 let selectedMachineId = null;
 let machineSearchQuery = "";
@@ -366,24 +373,27 @@ function renderPurchaseScheduleFolder(task) {
 // nghĩa là folder không mở: hiện lại hướng dẫn.
 const FOLDER_SETUP_FILE = "Grant-Folder-Access.bat";
 const FOLDER_SETUP_KEY = "folder_setup_done";
+// File thiết lập bản cũ chỉ mở được folder, nên link mở file cần xác nhận riêng là đã chạy bản mới.
+const FILE_SETUP_KEY = "file_setup_done";
 const FOLDER_RETRY_MS = 15000;
 let lastOpenedFolder = { href: "", at: 0 };
 
-// Gắn vào onclick của mọi link managertask-folder://.
+// Gắn vào onclick của mọi link managertask-folder://. Link tới file có thêm data-file.
 function openMachineFolder(event) {
-  const { href } = event.currentTarget;
+  const { href, dataset } = event.currentTarget;
+  const isFile = Object.hasOwn(dataset, "file");
   const elapsed = href === lastOpenedFolder.href ? performance.now() - lastOpenedFolder.at : Infinity;
   // Lần bấm thứ hai của một cú bấm đúp.
   if (elapsed < 1000) {
     event.preventDefault();
     return;
   }
-  if (localStorage.getItem(FOLDER_SETUP_KEY) && elapsed > FOLDER_RETRY_MS) {
+  if (localStorage.getItem(isFile ? FILE_SETUP_KEY : FOLDER_SETUP_KEY) && elapsed > FOLDER_RETRY_MS) {
     lastOpenedFolder = { href, at: performance.now() };
     return;
   }
   event.preventDefault();
-  showFolderSetupDialog(href);
+  showFolderSetupDialog(href, isFile);
 }
 
 // Trên web server thì tải thẳng file .bat để Windows ghi nhận đúng địa chỉ nguồn. Khi mở web bằng file://,
@@ -401,14 +411,17 @@ function downloadFolderSetup() {
   link.click();
 }
 
-function showFolderSetupDialog(href) {
+function showFolderSetupDialog(href, isFile = false) {
+  const target = isFile ? "file" : "folder";
   const dialog = document.createElement("dialog");
   dialog.className = "leave-preview folder-setup-dialog";
   dialog.setAttribute("aria-labelledby", "folder-setup-title");
-  dialog.innerHTML = `<header><strong id="folder-setup-title">${machineText("Cần cấp quyền mở folder cho máy này", "This computer needs permission to open the folder")}</strong></header>
+  dialog.innerHTML = `<header><strong id="folder-setup-title">${machineText(`Cần cấp quyền mở ${target} cho máy này`, `This computer needs permission to open the ${target}`)}</strong></header>
     <div class="folder-setup-body">
-      <p>${machineText("Để mở folder từ trang web, máy này cần chạy một file thiết lập. Mỗi người dùng Windows chỉ cần chạy một lần.",
-        "To open the folder from this page, this computer must run a setup file. Each Windows user only runs it once.")}</p>
+      <p>${machineText(`Để mở ${target} từ trang web, máy này cần chạy một file thiết lập. Mỗi người dùng Windows chỉ cần chạy một lần.`,
+        `To open the ${target} from this page, this computer must run a setup file. Each Windows user only runs it once.`)}
+        ${isFile && localStorage.getItem(FOLDER_SETUP_KEY) ? machineText("Bản thiết lập trước đây chỉ mở được folder, nên cần chạy lại bản mới một lần.",
+          "The earlier setup could only open folders, so run the new one once.") : ""}</p>
       <ol>
         <li><b>${machineText("Tải file thiết lập", "Download the setup file")}</b>
           <button type="button" class="folder-setup-download" onclick="downloadFolderSetup()">${ic("download")} ${machineText("Tải", "Download")} ${FOLDER_SETUP_FILE}</button>
@@ -420,16 +433,17 @@ function showFolderSetupDialog(href) {
         <li><b>${machineText("Chờ báo hoàn tất", "Wait for it to finish")}</b>
           <span>${machineText("Cửa sổ màu đen hiện “DA THIET LAP XONG” là được. Nhấn phím bất kỳ để đóng.",
             "The black window shows “DA THIET LAP XONG” (setup complete). Press any key to close it.")}</span></li>
-        <li><b>${machineText("Mở folder", "Open the folder")}</b>
-          <span>${machineText("Bấm “Đã chạy xong, mở folder” bên dưới. Nếu trình duyệt hỏi, chọn cho phép mở. Nếu folder không mở, bấm lại nút mở folder để xem lại hướng dẫn này.",
-            "Choose “Done, open folder” below. If the browser asks, allow it to open. If the folder does not open, choose the folder button again to see this guide.")}</span></li>
+        <li><b>${machineText(`Mở ${target}`, `Open the ${target}`)}</b>
+          <span>${machineText(`Bấm “Đã chạy xong, mở ${target}” bên dưới. Nếu trình duyệt hỏi, chọn cho phép mở. Nếu ${target} không mở, bấm lại nút vừa chọn để xem lại hướng dẫn này.`,
+            `Choose “Done, open ${target}” below. If the browser asks, allow it to open. If the ${target} does not open, choose the same button again to see this guide.`)}</span></li>
       </ol>
     </div>
     <footer><button type="button" data-cancel>${machineText("Đóng", "Close")}</button>
-      <a class="btn-primary" data-confirm href="${escapeAttr(href)}">${machineText("Đã chạy xong, mở folder", "Done, open folder")}</a></footer>`;
+      <a class="btn-primary" data-confirm href="${escapeAttr(href)}">${machineText(`Đã chạy xong, mở ${target}`, `Done, open ${target}`)}</a></footer>`;
   dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
   dialog.querySelector("[data-confirm]").onclick = () => {
     localStorage.setItem(FOLDER_SETUP_KEY, "1");
+    localStorage.setItem(FILE_SETUP_KEY, "1");
     lastOpenedFolder = { href, at: performance.now() };
     // Đóng sau khi trình duyệt đã mở link.
     setTimeout(() => dialog.close());
@@ -465,6 +479,7 @@ async function saveWorkspaceMachine(event) {
     projectCode: fields.get("projectCode").trim(),
     model: fields.get("model").trim(),
     customer: fields.get("customer").trim(),
+    manager: fields.get("manager").trim(),
     quoteDate: fields.get("quoteDate"),
     orderReceivedDate: fields.get("orderReceivedDate"),
     machineTestDate: fields.get("machineTestDate"),
@@ -767,6 +782,7 @@ function renderWorkspaceMachineForm(machine) {
         <label>${machineText("Độ ưu tiên", "Priority")}<select name="priority">${renderMachinePriorityOptions(machine)}</select></label>
         <label>${machineText("Số lượng máy", "Machine quantity")}<input name="quantity" type="number" min="1" step="1" required value="${escapeAttr(String(machine?.quantity ?? 1))}"></label>
         <label>${machineText("Khách hàng", "Customer")}<input name="customer" value="${escapeAttr(machine?.customer || "")}"></label>
+        <label>${machineText("Quản lý chính", "Main manager")}<input name="manager" value="${escapeAttr(machine?.manager || "")}"></label>
         <label>${machineText("Ngày thiết kế báo giá", "Quotation design date")}<input name="quoteDate" type="date" value="${escapeAttr(machine?.quoteDate || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
         <label>${machineText("Ngày Tachiai", "Tachiai date")}<input name="machineTestDate" type="date" value="${escapeAttr(machine?.machineTestDate || "")}"></label>
@@ -1192,6 +1208,87 @@ function renderDrawingFolders(machine, group) {
   </section>`;
 }
 
+/* ---- Master List ----
+   Mặc định tìm theo mã quản lý Facility trong MASTER_LIST_FOLDER. Máy có đường dẫn riêng (masterListPath) thì mở đường dẫn đó. */
+// Từ khóa tìm trong File Explorer, ví dụ "*FT-48447". Chỉ giữ chữ, số, "-" và "_" vì mã được đưa vào cú pháp tìm kiếm của Windows.
+function masterListQuery(machine) {
+  const codes = machineFtCode(machine).split(/[^a-z0-9_-]+/i).filter((code) => /\d/.test(code));
+  return codes.map((code) => "*" + code).join(" OR ");
+}
+
+// search-ms: là link có sẵn của Windows, mở thẳng kết quả tìm kiếm trong File Explorer, không cần file thiết lập.
+function masterListSearchHref(query) {
+  return `search-ms:query=${encodeURIComponent(query)}&crumb=location:${encodeURIComponent(MASTER_LIST_FOLDER)}&`;
+}
+
+function renderMachinePathLink(path, className, content, attributes = "") {
+  if (!/^[a-z]:\\/i.test(path)) {
+    return `<a class="${className}" href="${escapeAttr(path)}" target="_blank" rel="noopener noreferrer" draggable="false" ${attributes}>${content}</a>`;
+  }
+  const isFile = /\.[a-z0-9]{1,5}$/i.test(path);
+  return `<a class="${className}" href="${machineExplorerHref(path)}" ${isFile ? "data-file" : ""} draggable="false" ${attributes}
+    onclick="openMachineFolder(event)">${content}</a>`;
+}
+
+// Chữ "Master List" ở trang danh sách máy. Máy chưa có mã Facility thì mở folder chung.
+function renderMachineMasterLink(machine) {
+  const path = machineFolderUrl(machine.masterListPath || "");
+  const query = masterListQuery(machine);
+  const attributes = (title) => `aria-label="Master List ${escapeAttr(machine.name)}" title="${escapeAttr(title)}"`;
+  if (path) return renderMachinePathLink(path, "machine-master-link", "Master List", attributes(path));
+  if (query) {
+    return `<a class="machine-master-link" href="${escapeAttr(masterListSearchHref(query))}" draggable="false"
+      ${attributes(machineText(`Tìm ${query} trong ${MASTER_LIST_FOLDER}`, `Search ${query} in ${MASTER_LIST_FOLDER}`))}>Master List</a>`;
+  }
+  return renderMachinePathLink(MASTER_LIST_FOLDER, "machine-master-link unset", "Master List",
+    attributes(machineText("Chưa có mã quản lý Facility: mở folder Master List chung", "No Facility code yet: opens the shared Master List folder")));
+}
+
+async function saveMachineMasterList(event) {
+  event.preventDefault();
+  const machine = machineById(selectedMachineId);
+  if (!isDeptMachine(machine) || selectedMachineGroup !== "masterList" || !hasPermission("machine:toggle", activeDeptId)) return;
+  const form = event.currentTarget;
+  // "Copy as path" của Windows đặt đường dẫn trong dấu ngoặc kép.
+  const value = new FormData(form).get("path").trim().replace(/^"(.*)"$/, "$1").trim();
+  const path = machineFolderUrl(value);
+  if (value && !path) {
+    form.querySelector(".form-error").textContent = machineText("Đường dẫn cần bắt đầu bằng ổ đĩa (ví dụ Z:\\) hoặc là link http, https.",
+      "The path must start with a drive letter (for example Z:\\) or be an http or https link.");
+    return;
+  }
+  machine.masterListPath = path;
+  render();
+  await saveData();
+}
+
+function renderMachineMasterList(machine) {
+  const canEdit = hasPermission("machine:toggle", activeDeptId);
+  const path = machineFolderUrl(machine.masterListPath || "");
+  const query = masterListQuery(machine);
+  const openLabel = machineText("Mở đường dẫn riêng", "Open own path");
+  return `<section class="machine-card machine-master-list">
+    <h3>Master List</h3>
+    <div class="machine-drawing-folder-row">
+      ${query ? `<a class="btn-primary" href="${escapeAttr(masterListSearchHref(query))}" draggable="false">${ic("search")} ${machineText("Tìm", "Search")} ${escapeHtml(query)}</a>` : ""}
+      ${renderMachinePathLink(MASTER_LIST_FOLDER, "drawing-folder-open", machineText("Mở folder chung", "Open shared folder"))}
+      <span>${escapeHtml(MASTER_LIST_FOLDER)}</span>
+    </div>
+    ${query ? "" : `<p>${machineText("Máy chưa có mã quản lý Facility nên chưa tìm được. Nhập mã ở tab Tổng quan, nút Edit.",
+      "This machine has no Facility code to search for. Add it in the Overview tab with Edit.")}</p>`}
+    <form class="machine-drawing-folder-row" onsubmit="saveMachineMasterList(event)">
+      <label for="machine-master-path">${machineText("Đường dẫn riêng (không bắt buộc)", "Own path (optional)")}</label>
+      <input id="machine-master-path" name="path" placeholder="Z:&#92;MasterList&#92;MasterList.xlsx" value="${escapeAttr(machine.masterListPath || "")}"
+        aria-describedby="machine-master-hint" ${canEdit ? "" : "readonly"}>
+      ${canEdit ? `<button type="submit">${t("btn_save")}</button>` : ""}
+      ${path ? renderMachinePathLink(path, "drawing-folder-open", openLabel) : ""}
+      <div class="form-error" role="alert"></div>
+    </form>
+    <p id="machine-master-hint">${machineText("Dùng khi tên file không có mã Facility. Khi có đường dẫn riêng, chữ “Master List” ở trang danh sách đơn hàng mở đường dẫn này thay vì tìm theo mã.",
+      "Use this when the file name has no Facility code. With an own path, “Master List” on the order list opens it instead of searching.")}</p>
+  </section>`;
+}
+
 function renderMachineGroup(machine, group, items) {
   if (group === "spec") return renderMachineSpec(machine);
   const canCreate = hasPermission("task:create", activeDeptId);
@@ -1353,6 +1450,7 @@ function renderMachineListCard(dept, item, progress, query, canMove, number) {
       ${canMove ? `<span class="machine-entry-grip" title="${machineText("Kéo để đổi thứ tự", "Drag to reorder")}">${ic("grip")}</span>` : ""}
       <span class="machine-tile-delivery">${isQuoteMachine(item) ? "" : `<small>${machineText("Ngày giao hàng", "Delivery date")}</small>
         <b>${fmtDate(item.deliveryDate)}</b> ${renderMachineCountdown(progress)}`}</span>
+      ${renderMachineMasterLink(item)}
       ${renderMachinePriority(item, canEdit)}
       ${canEdit ? renderMachineArchiveButton(item) + renderMachineDeleteButton(item) : ""}
     </div>
@@ -1391,6 +1489,7 @@ function renderMachineListHeader(canMove, canEdit, grouped) {
   return `<div class="machine-list-columns ${canMove ? "movable" : ""} ${canEdit ? "editable" : ""} ${grouped ? "grouped" : ""}" aria-hidden="true">
     ${canMove ? "<span></span>" : ""}
     <div class="machine-row-cells">${columns.map((label) => `<span>${machineText(...label)}</span>`).join("")}</div>
+    <span>Master List</span>
     <span>${machineText("Độ ưu tiên", "Priority")}</span>
     ${canEdit ? "<span></span>" : ""}
   </div>`;
@@ -1418,6 +1517,7 @@ function renderMachineListRow(dept, item, progress, query, canMove, number) {
       ${renderMachineTrace(progress)}
       <span class="machine-row-status">${renderMachineScheduleBadge(progress.status)}${renderMachineRowDemo(progress.demo)}</span>
     </button>
+    <span class="machine-row-master">${renderMachineMasterLink(item)}</span>
     <span class="machine-row-priority">${renderMachinePriority(item, canEdit)}</span>
     ${canEdit ? `<span class="machine-row-actions">${renderMachineArchiveButton(item)}${renderMachineDeleteButton(item)}</span>` : ""}
   </div>`;
@@ -1522,6 +1622,7 @@ function renderMachineWorkspace(dept) {
   const canEdit = hasPermission("machine:toggle", dept.id);
   const showOverview = selectedMachineGroup === "overview";
   const currentContent = showOverview ? renderMachineOverview(machine, items, groupItems, canEdit)
+    : selectedMachineGroup === "masterList" ? renderMachineMasterList(machine)
     : selectedMachineGroup === "journal" ? renderMachineJournal(items)
     : renderMachineGroup(machine, selectedMachineGroup, groupItems(selectedMachineGroup));
   return `
@@ -1532,7 +1633,6 @@ function renderMachineWorkspace(dept) {
       <select class="machine-picker" aria-label="${t("col_machine")}" onchange="selectWorkspaceMachine(this.value, selectedMachineGroup)">
         ${list.map((item) => `<option value="${escapeAttr(item.id)}" ${item.id === machine.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
       </select>
-      ${renderMachineReportButton(machine)}
     </div>
     <nav class="view-tabs machine-group-tabs ${isQuoteMachine(machine) ? "machine-quote-tabs" : ""}" aria-label="${machineText("Nhóm công việc", "Work categories")}">
       ${Object.keys(tabs).map((key) => `
