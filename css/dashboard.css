@@ -441,3 +441,41 @@ body:has(.department-workspace) {
   .summary-heading > div, .summary-heading h2 { flex:1; }
   .summary-heading small, .summary-tasks .summary-heading::after { display:none; }
 }
+
+/* Dashboard vừa một màn hình: hai khung tiến độ kéo dài lấp hết phần trống phía dưới.
+   Khi thêm khung mới (hoặc màn hình thấp), hai khung này co về chiều cao tối thiểu rồi cả trang cuộn. */
+@media (min-width: 961px) {
+  #app:has(.department-progress-dashboard) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    padding-block: 16px 44px;
+  }
+  .department-workspace:has(> .department-progress-dashboard) { flex: 1; display: flex; flex-direction: column; }
+  .department-workspace:has(> .department-progress-dashboard) > :not(.department-progress-dashboard) { flex-shrink: 0; }
+  .department-progress-dashboard { flex: 1; grid-template-rows: minmax(300px, 1fr); padding-bottom: 0; }
+  .department-progress-dashboard :is(.summary-tasks, .summary-machines) { display: flex; flex-direction: column; }
+  .department-progress-dashboard .machine-overall-progress { flex: 1; display: grid; margin: 0; }
+  .department-progress-dashboard .dashboard-chart-layout { align-items: stretch; }
+  /* Biểu đồ tròn lớn theo cả chiều rộng và chiều cao của khung. */
+  .department-progress-dashboard .machine-overall-chart { container-type: size; align-items: center; padding: 0; }
+  .department-progress-dashboard .department-task-counts svg { width: min(100cqw, 100cqh, 380px); max-width: none; }
+  .department-progress-dashboard .dashboard-task-stats { grid-auto-rows: minmax(0, 1fr); align-items: stretch; }
+  .dashboard-task-stats .task-summary-button { align-content: center; min-height: 58px; }
+  .dashboard-task-stats .task-summary-button[data-filter="total"] { grid-column: 1 / -1; }
+  /* Danh sách dài không đẩy khung cao thêm mà cuộn bên trong. */
+  .summary-machines .dashboard-chart-details { container: project-list / size; }
+  .summary-machines .dashboard-machine-list { height: 100%; max-height: none; grid-auto-rows: 145px; align-content: start; }
+  .summary-machines .dashboard-machine-mini svg:not(.ic) { flex: 1 1 62px !important; width: auto; max-width: 100%; max-height: 120px; aspect-ratio: 1; }
+  .department-progress-dashboard :is(.dashboard-due-today-list, .dashboard-leave-list) { max-height: clamp(116px, 19dvh, 210px); }
+}
+/* Số hàng dự án vừa khít chiều cao khung để không thẻ nào bị cắt ngang. */
+@container project-list (min-height: 300px) { .summary-machines .dashboard-machine-list { grid-auto-rows: calc((100cqh - 10px) / 2); } }
+@container project-list (min-height: 453px) { .summary-machines .dashboard-machine-list { grid-auto-rows: calc((100cqh - 18px) / 3); } }
+@container project-list (min-height: 606px) { .summary-machines .dashboard-machine-list { grid-auto-rows: calc((100cqh - 26px) / 4); } }
+@container project-list (min-height: 850px) { .summary-machines .dashboard-machine-list { grid-auto-rows: calc((100cqh - 34px) / 5); } }
+@media (min-width: 961px) and (min-height: 860px) {
+  .task-summary-button .ic { width: 40px; height: 40px; padding: 9px; }
+  .task-summary-button .stat-label { font-size: 14px; }
+  .task-summary-button .stat-value.mono { font-size: 32px; }
+}
