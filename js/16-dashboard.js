@@ -88,11 +88,11 @@ function renderDashboardMachineCounts(machines, tasks, deptId) {
     <div class="dashboard-chart-layout">
     <div class="machine-overall-chart department-task-counts">
       ${buildDonut(segments, { size: 220, thickness: 26, centerLabel: String(rows.length),
-        centerSub: machineText("dự án", "projects"), total: rows.length })}
+        centerSub: machineText("đơn hàng", "orders"), total: rows.length })}
     </div>
     <div class="dashboard-chart-details">
     <div class="dashboard-machine-list" tabindex="0" role="region"
-      aria-label="${machineText("Tiến độ từng dự án", "Progress by project")}">
+      aria-label="${machineText("Tiến độ từng đơn hàng", "Progress by order")}">
       ${rows.map(({ machine, progress, status }) => `
         <button type="button" class="dashboard-machine-mini" data-machine="${escapeAttr(machine.id)}"
           title="${machineText(...MACHINE_SCHEDULE_STATUSES[status].label)}"
@@ -100,7 +100,7 @@ function renderDashboardMachineCounts(machines, tasks, deptId) {
           <strong>${ic("cog")}${escapeHtml(machine.name)}</strong>
           ${renderMachineDeliveryDonut(progress, 62, 7)}
           ${renderMachineScheduleBadge(status)}
-        </button>`).join("") || `<div class="empty-dash">${machineText("Chưa có dự án.", "No projects yet.")}</div>`}
+        </button>`).join("") || `<div class="empty-dash">${machineText("Chưa có đơn hàng.", "No orders yet.")}</div>`}
     </div>
     </div>
     </div>
@@ -136,10 +136,10 @@ function renderDashboardBlock(dept) {
     </section>
     <section class="dash-card summary-machines">
       <header class="summary-heading">${ic("cog")}
-        <div><h2>${machineText("Tiến độ các dự án", "Project progress")}</h2>
-        <small>${machineText("Tình trạng và tiến độ thiết kế của từng dự án","Design progress by project")}</small></div>
-        <select aria-label="${machineText("Trạng thái dự án","Project status")}" onchange="dashboardMachineFilter=this.value;render()">
-          <option value="">${machineText("Tất cả dự án","All projects")}</option>
+        <div><h2>${machineText("Tiến độ các đơn hàng", "Order progress")}</h2>
+        <small>${machineText("Tình trạng và tiến độ thiết kế của từng đơn hàng","Design progress by order")}</small></div>
+        <select aria-label="${machineText("Trạng thái đơn hàng","Order status")}" onchange="dashboardMachineFilter=this.value;render()">
+          <option value="">${machineText("Tất cả đơn hàng","All orders")}</option>
           ${Object.entries(MACHINE_SCHEDULE_STATUSES).map(([key, status]) => `<option value="${key}" ${dashboardMachineFilter === key ? "selected" : ""}>${machineText(...status.label)}</option>`).join("")}
         </select>
       </header>

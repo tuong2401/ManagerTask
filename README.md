@@ -98,19 +98,23 @@ Trang chủ mở trang **Thiết kế điện** (`#thiet-ke-dien`) hoặc **Thi�
 
 Hai bộ phận dùng chung danh sách máy: thêm, sửa hoặc xóa máy ở một trang thì trang kia cũng thay đổi. Máy lưu với `departmentId` của Thiết kế điện. Công việc, nhân viên và đơn nghỉ lưu với `departmentId` của từng bộ phận nên tách riêng. Spec cũng tách riêng: `specs` của Thiết kế điện, `mechanicalSpecs` của Thiết kế cơ khí.
 
-Trang **Danh sách đơn hàng** có hai tab: dự án đang thực hiện và dự án đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
+Trang **Danh sách đơn hàng** có hai tab: đơn hàng đang thực hiện và đơn hàng đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
+
+**Quản lý chính** chọn từ các nhân viên có chức vụ "Trưởng phòng" của hai bộ phận (hàm `departmentHeads`); bộ phận chưa có ai thì lấy người có quyền Quản lý bộ phận. Máy lưu tên người đó ở trường `manager`.
 
 Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`, Số PO của khách lưu ở trường `poNumber`.
 
 Bộ tab của từng máy khai báo ở `MACHINE_GROUPS` (Thiết kế điện) và `MECHANICAL_DEPT_GROUPS` (Thiết kế cơ khí) trong `js/18-machine-workspace.js`; công việc có sẵn ở `MACHINE_DEFAULT_TASKS` và `MECHANICAL_DEPT_DEFAULT_TASKS`, được thêm khi tạo máy hoặc khi mở máy lần đầu ở bộ phận đó. Công việc lưu trước khi đổi bộ tab giữ nguyên dữ liệu, `machineTaskTab` đưa vào tab mới khi hiển thị: LR Cơ khí của Thiết kế điện vào tab Lắp ráp điện, List điện cũ vào tab List điện, nhóm không còn tab vào Công việc khác. Thiết kế cơ khí chỉ hiện tab Spec khi máy đã có spec cơ khí.
 
-Tab **Danh sách hàng thiếu** của mỗi bộ phận lưu trạng thái ở `electricalShortageStatus` hoặc `mechanicalShortageStatus` (`missing`, `enough`, trống là chưa cập nhật) và đường dẫn ở `folderLinks`. Tab Tổng quan hiện mục này trong Tiến độ theo hạng mục, không tính vào tiến độ tổng thể và không vào report.
+Công việc có sẵn là nguồn của file report nên không xóa được: nút xóa hiện hộp thoại nêu mục report tương ứng (`isLockedDefaultTask` trong `js/12-actions-task.js`). Công việc mẫu cũ trong `MACHINE_OLD_DEFAULT_TASKS` và công việc tự thêm thì xóa được.
+
+Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu ở `electricalShortages` hoặc `mechanicalShortages` của máy; mỗi dòng gồm `id`, `title`, `status` (`missing`, `enough`), `folder`, `notes`. Dữ liệu nhập trước khi có bảng (`electricalShortageStatus`, `mechanicalShortageStatus` và đường dẫn trong `folderLinks`) hiện thành dòng đầu tiên. Tab Tổng quan hiện tỷ lệ mục đã đủ hàng trong Tiến độ theo hạng mục (bảng trống là đã đủ hàng), không tính vào tiến độ tổng thể và không vào report.
 
 # Report tiến độ (Excel)
 
 Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi bộ phận và ở tab Tổng quan của từng máy. File theo mẫu của khách (dp-02-0013) và luôn gồm tiến độ của cả Thiết kế điện và Thiết kế cơ khí.
 
-- Một máy: tên file là tên dự án. Nhiều máy: `Report_All_YYYYMMDD.xlsx`.
+- Một máy: tên file là tên đơn hàng. Nhiều máy: `Report_All_YYYYMMDD.xlsx`.
 - Mỗi máy hai sheet: `<Số PO>` và `<Số PO>工程表`. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy. Tên trùng được thêm (2), (3).
 - Dòng thiếu ngày bắt đầu, ngày kết thúc, hoặc đã tới hạn mà thiếu % được tô chữ đỏ, và tự về màu đen khi nhập đủ. Hạng mục không áp dụng thì nhập `-` vào ô ngày.
 - Lịch 工程表 bắt đầu từ tháng có ngày sớm nhất của máy.
@@ -136,10 +140,12 @@ Các dòng khác để trống và tô đỏ để nhập tay. Công việc tự
 
 `templates/report-template.js` chứa file mẫu đã bỏ số liệu cũ. `js/vendor/` chứa JSZip 3.10.1 (giấy phép MIT), chỉ được nạp khi xuất report lần đầu.
 
-# Password Đơn hàng
+# Password thêm đơn hàng
 
-Nút **Đơn hàng** (thêm máy) hỏi password mỗi lần mở form. Lần bấm đầu tiên sẽ cho đặt password; đổi password bằng nút **Đổi password** trong hộp thoại. `tcc/data.orderPassword` chỉ lưu salt và mã băm PBKDF2.
+Nút **Thêm đơn hàng** và mục **Thêm đơn hàng mới** trong tab **Đơn hàng** ở Trang chủ hỏi password mỗi lần mở form. Lần bấm đầu tiên sẽ cho đặt password; đổi password bằng nút **Đổi password** trong hộp thoại. `tcc/data.orderPassword` chỉ lưu salt và mã băm PBKDF2.
 
-Quên password: xóa trường `orderPassword` trong Firebase Console rồi bấm **Đơn hàng** để đặt lại.
+Thêm từ Trang chủ thì form mở ngay tại Trang chủ. Chỉ khi dữ liệu đã được ghi mới báo **Thêm đơn hàng mới thành công**; lưu lỗi thì form vẫn mở với phần đã nhập để bấm lại.
+
+Quên password: xóa trường `orderPassword` trong Firebase Console rồi bấm **Thêm đơn hàng** để đặt lại.
 
 Password được kiểm tra trong trình duyệt nên chỉ chặn thao tác trên giao diện. Người biết lập trình vẫn ghi thẳng vào Firestore được nếu Security Rules cho phép.

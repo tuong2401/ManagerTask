@@ -91,25 +91,32 @@
 .master-list-actions .btn-primary { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; margin-left: 8px; padding: 0 16px; border-radius: 8px; font-size: 14px; text-decoration: none; }
 .machine-master-list .folder-link-form { flex: 1 1 320px; }
 
-/* Tab Danh sách hàng thiếu: trạng thái đang chọn tô màu, đường dẫn dùng lại kiểu của Master List. */
-.machine-card.machine-shortage { gap: 18px; padding: 20px; }
-.machine-shortage h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
-.machine-shortage h3 .ic { color: var(--ocean); }
-.shortage-status { min-width: 0; margin: 0; padding: 0; border: 0; }
-.shortage-status legend, .shortage-link h4 { margin: 0; padding: 0; color: #47605f; font-size: 14px; font-weight: 600; }
-.shortage-status legend { margin-bottom: 8px; }
-.shortage-status > div { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid #c3dbd7; border-radius: 10px; background: #edf5f4; }
-.shortage-status label { position: relative; cursor: pointer; }
-.shortage-status input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.shortage-status span { display: block; padding: 9px 18px; border-radius: 7px; color: #47605f; font-size: 14px; font-weight: 600; }
-.shortage-status label:hover span { background: #fff; }
-.shortage-status .unset input:checked + span { background: #fff; color: #1c2530; box-shadow: 0 1px 3px #0b3b3633; }
-.shortage-status .missing input:checked + span { background: #f6c566; color: #4d2e00; }
-.shortage-status .enough input:checked + span { background: #1e7a4b; color: #fff; }
-.shortage-status input:focus-visible + span { outline: 2px solid #035b52; outline-offset: 2px; }
-.shortage-status:disabled label { cursor: default; }
-.shortage-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.shortage-link h4 { flex-basis: 100%; }
-.shortage-link .folder-link-form { flex: 1 1 320px; max-width: 900px; }
-.shortage-link .master-list-path { flex: 0 1 auto; }
-@media (max-width: 480px) { .shortage-status span { padding-inline: 9px; font-size: 13px; } }
+/* Tab Danh sách hàng thiếu: bảng cùng kiểu với tab Hàng mua. */
+.purchase-summary .missing { --state: var(--amber); }
+.machine-task-rows.shortage-table { min-width: 860px; }
+.shortage-table tbody tr { cursor: default; }
+.shortage-table .shortage-no { width: 1%; min-width: 34px; color: #47605f; font-variant-numeric: tabular-nums; text-align: center; }
+.shortage-table .shortage-title { width: 30%; }
+.shortage-table .shortage-title input { width: 100%; min-width: 200px; min-height: 36px; box-sizing: border-box; font-size: 13.5px; font-weight: 600; }
+.shortage-table .machine-folder-cell { width: 28%; }
+.shortage-table tbody tr.shortage-new, .shortage-table tbody tr.shortage-new:is(:hover, :focus-within) { background: #eef8f6; }
+.shortage-new-status { color: var(--amber); font-size: 13px; font-weight: 600; }
+.shortage-new-link { position: relative; }
+.shortage-new-link .ic { position: absolute; inset-block-start: 10px; inset-inline-start: 11px; width: 16px; height: 16px; color: #47605f; pointer-events: none; }
+.shortage-new-link input { width: 100%; min-height: 36px; box-sizing: border-box; padding-inline-start: 35px; font-size: 13.5px; }
+.shortage-new .form-error:not(:empty) { margin-top: 5px; font-size: 12.5px; line-height: 1.4; }
+.shortage-new-actions { display: flex; gap: 8px; }
+.department-workspace .shortage-new-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 7px; font-size: 13.5px; }
+.machine-task-rows.shortage-table select.status-select { min-width: 150px; }
+
+/* Nút xóa ở cuối mỗi công việc, và hộp thoại báo công việc có sẵn không xóa được. */
+.machine-task-rows .machine-delete-cell { width: 1%; padding-inline-start: 0; }
+.department-workspace .machine-delete-cell .icon-btn { width: 34px; height: 34px; border-color: transparent; border-radius: 6px; background: transparent; color: #6b7f7d; }
+.department-workspace .machine-delete-cell .icon-btn:is(:hover, :focus-visible) { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.leave-preview.task-locked-dialog { width: min(480px, 94vw); }
+.task-locked-dialog .btn-primary { border-color: #035b52 !important; background: #035b52 !important; }
+.task-locked-dialog header strong { display: flex; align-items: center; gap: 8px; }
+.task-locked-dialog dl { display: grid; gap: 8px; margin: 14px 0; }
+.task-locked-dialog dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+.task-locked-dialog dt { color: #47605f; }
+.task-locked-dialog dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

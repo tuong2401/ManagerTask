@@ -1,5 +1,5 @@
 /* =====================================================================
-   13-actions-machine.js — Thao tác máy (password Đơn hàng, thêm máy, lưu trữ máy đã xong)
+   13-actions-machine.js — Thao tác máy (password thêm đơn hàng, thêm máy, lưu trữ máy đã xong)
    
    ===================================================================== */
 
@@ -16,7 +16,7 @@ async function addMachine() {
   const dept = departmentById(activeDeptId);
   const isOffice = isOfficeDept(dept);
   if (!name) { 
-    if (errEl) errEl.textContent = isOffice ? "Vui lòng nhập tên dự án / hạng mục." : "Vui lòng nhập tên máy."; 
+    if (errEl) errEl.textContent = isOffice ? "Vui lòng nhập tên đơn hàng / hạng mục." : "Vui lòng nhập tên máy."; 
     return; 
   }
   machines.push({ id: uid("m"), departmentId: activeDeptId, name, deliveryDate, spec, completed: false });
@@ -44,8 +44,8 @@ async function setMachineArchived(id, archived) {
   if (!isDeptMachine(machine) || !hasPermission("machine:toggle", activeDeptId)) return;
   const open = tasks.filter((task) => task.machineId === id && isMachineStageTask(machine, task) && !isTaskFinished(task)).length;
   if (archived && open && !confirm(machineText(
-    `Máy “${machine.name}” còn ${open} công việc chưa xong (tính cả hai bộ phận). Vẫn chuyển sang danh sách dự án đã xong?`,
-    `“${machine.name}” still has ${open} unfinished tasks (both departments). Move it to the finished projects anyway?`,
+    `Máy “${machine.name}” còn ${open} công việc chưa xong (tính cả hai bộ phận). Vẫn chuyển sang danh sách đơn hàng đã xong?`,
+    `“${machine.name}” still has ${open} unfinished tasks (both departments). Move it to the finished orders anyway?`,
   ))) return;
   machine.completed = archived;
   render();
@@ -54,7 +54,7 @@ async function setMachineArchived(id, archived) {
 
 /* ===================== PASSWORD ĐƠN HÀNG ===================== */
 // Chỉ lưu salt và mã băm trong trường orderPassword của document tcc/data, không lưu password.
-// Quên password: xóa trường orderPassword trong Firebase Console, lần bấm "Đơn hàng" kế tiếp sẽ cho đặt lại.
+// Quên password: xóa trường orderPassword trong Firebase Console, lần bấm "Thêm đơn hàng" kế tiếp sẽ cho đặt lại.
 // Việc kiểm tra chạy trong trình duyệt nên chỉ chặn thao tác trên giao diện, không thay được đăng nhập và Security Rules.
 const ORDER_PASSWORD_MIN_LENGTH = 6;
 const ORDER_PASSWORD_ITERATIONS = 310000;
@@ -94,14 +94,8 @@ async function saveOrderPassword(password) {
   return true;
 }
 
-function toggleOrderForm() {
-  if (editingMachine && orderUnlocked) {
-    editingMachine = false;
-    orderUnlocked = false;
-    render();
-    return;
-  }
-  if (!hasPermission("machine:add", activeDeptId)) return;
+function requestNewOrder() {
+  if (!hasPermission("machine:add", orderDeptId())) return;
   if (!globalThis.crypto?.subtle) {
     alert(machineText("Trình duyệt chỉ kiểm tra được password khi mở web bằng https.", "The browser can only check the password when the site is opened over https."));
     return;
@@ -113,26 +107,17 @@ function toggleOrderForm() {
   showOrderPasswordDialog(orderPassword ? "enter" : "create");
 }
 
-function openOrderForm() {
-  selectedMachineId = null;
-  editingMachine = true;
-  orderUnlocked = true;
-  render();
-  document.getElementById("machine-search-results").scrollTop = 0;
-  document.querySelector('.machine-work-form input[name="name"]')?.focus();
-}
-
 // mode: "enter" nhập password, "create" đặt password lần đầu, "change" đổi password.
 function showOrderPasswordDialog(mode, message = "") {
   const field = (name, label, autocomplete) => `<label>${label}
     <input type="password" name="${name}" required autocomplete="${autocomplete}"></label>`;
   const titles = {
     enter: ["Nhập password để thêm đơn hàng", "Enter the password to add an order"],
-    create: ["Đặt password cho Đơn hàng", "Set the order password"],
-    change: ["Đổi password Đơn hàng", "Change the order password"],
+    create: ["Đặt password để thêm đơn hàng", "Set the password for adding orders"],
+    change: ["Đổi password thêm đơn hàng", "Change the password for adding orders"],
   };
   const dialog = document.createElement("dialog");
-  dialog.className = "leave-preview order-password-dialog";
+  dialog.className = `leave-preview order-password-dialog${view === "overview" ? " home-dialog" : ""}`;
   dialog.setAttribute("aria-labelledby", "order-password-title");
   dialog.innerHTML = `<form>
     <header>${ic("lock")}<strong id="order-password-title">${machineText(...titles[mode])}</strong></header>
@@ -173,7 +158,7 @@ function showOrderPasswordDialog(mode, message = "") {
       }
       if (!dialog.open) return;
       dialog.close();
-      openOrderForm();
+      openNewOrderDialog();
     } catch {
       fail(machineText("Chưa lưu được password. Kiểm tra kết nối và thử lại.", "Could not save the password. Check the connection and try again."));
     } finally {

@@ -131,7 +131,7 @@ function render() {
   const restoreFocus = focusedControl(app);
   app.innerHTML = html;
   const machinesList = document.getElementById("machine-search-results");
-  if (machinesList && machinesList.dataset.editing === previousMachines?.dataset.editing) {
+  if (machinesList) {
     machinesList.scrollTop = machinesTop;
   }
   app.querySelectorAll(".employee-section-scroll").forEach((section, index) => {
