@@ -31,16 +31,15 @@ function overviewCategory(group, tasks) {
   </tr>`;
 }
 
-// Danh sách hàng thiếu không có công việc: tiến độ theo trạng thái đã chọn, chưa cập nhật thì để trống.
+// Danh sách hàng thiếu không có công việc: tiến độ là tỷ lệ mục đã đủ hàng, bảng không có mục nào nghĩa là đã đủ hàng.
 function overviewShortage(machine) {
-  const status = machineShortageStatus(machine);
-  const { label, percent } = SHORTAGE_STATUSES[status];
+  const { total, enough, percent, status } = shortageProgress(machineShortages(machine));
   return `<tr data-group="${SHORTAGE_LIST_KEY}" onclick="setMachineDetailTab(this.dataset.group)">
     <td><button type="button">${ic("alert")} ${machineGroupLabel(SHORTAGE_LIST_KEY)}</button></td>
     <td>—</td><td>—</td>
-    <td>${percent === null ? "—" : overviewBar(percent)}</td>
-    <td>—</td>
-    <td><span class="overview-status ${{ missing: "missing", enough: "done" }[status] || ""}">${machineText(...label)}</span></td>
+    <td>${overviewBar(percent)}</td>
+    <td>${enough} / ${total}</td>
+    <td><span class="overview-status ${{ missing: "missing", enough: "done" }[status] || ""}">${machineText(...SHORTAGE_STATUSES[status].label)}</span></td>
   </tr>`;
 }
 
@@ -117,7 +116,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     drawingTasks: DRAWING_GROUPS[mechanical ? "mechanical" : "electrical"].flatMap(groupItems),
     shippingTasks: groupItems("shipping") });
   const info = [
-    [machineText("Tên dự án", "Project name"), machine.name],
+    [machineText("Tên đơn hàng", "Order name"), machine.name],
     [machineText("Khách hàng", "Customer"), machine.customer],
     [machineText("Quản lý chính", "Main manager"), machine.manager],
     [machineText("Mã quản lý Tazmo", "Tazmo management code"), machineFaCode(machine)],
@@ -125,7 +124,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     [machineText("Số PO", "PO number"), machine.poNumber],
     ["Model", machine.model],
     [machineText("Số lượng máy", "Quantity"), machine.quantity ?? 1],
-    [machineText("Trạng thái dự án", "Project status"), machineText(...MACHINE_SCHEDULE_STATUSES[overall.status].label)],
+    [machineText("Trạng thái đơn hàng", "Order status"), machineText(...MACHINE_SCHEDULE_STATUSES[overall.status].label)],
     [machineText("Độ ưu tiên", "Priority"), machinePriorityLabel(machine.priority)],
     ["Option", machineOptions(machine).join(", ")],
     [machineText("Tên nhóm", "Group name"), machine.groupName],
@@ -161,7 +160,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     <div class="mo-top">
       <section>
         <div class="mo-head">
-          <h3>${ic("grid")} ${machineText("Thông tin dự án","Project information")}</h3>
+          <h3>${ic("grid")} ${machineText("Thông tin đơn hàng","Order information")}</h3>
           ${canEdit ? `<button type="button" class="machine-edit-btn" aria-haspopup="dialog" onclick="openMachineEditDialog()">${ic("pencil")}<span>${machineText("Sửa thông tin đơn hàng", "Edit order information")}</span></button>` : ""}
         </div>
         <div class="mo-info">
@@ -170,7 +169,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
         </div>
       </section>
       <section class="mo-time">
-        <h3>${ic("calendar")} ${machineText("Thời gian dự án","Project timeline")} ${renderMachineScheduleBadge(overall.status)}</h3>
+        <h3>${ic("calendar")} ${machineText("Thời gian đơn hàng","Order timeline")} ${renderMachineScheduleBadge(overall.status)}</h3>
         <div class="mo-milestones">${milestones.map(([label,date,text],index) => `<div class="${position >= index ? "reached" : ""}" style="--fill:${Math.max(0, Math.min(1, position - index + 1))}">
           <i></i><strong>${label}</strong><span>${text || fmtDate(date)}</span></div>`).join("")}</div>
         ${renderMachineDemoWarning(overall.demo)}

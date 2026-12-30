@@ -53,7 +53,7 @@ function homeDepartments() {
     .filter(([, dept]) => dept).map(([key, dept]) => ({ key, dept, ...HOME_DEPARTMENTS[key] }));
 }
 
-// Dự án đang triển khai: đã nhận đơn hàng (không còn ở giai đoạn báo giá) và chưa hoàn thành.
+// Đơn hàng đang triển khai: đã nhận đơn hàng (không còn ở giai đoạn báo giá) và chưa hoàn thành.
 function activeProjectCount(deptId, items) {
   return deptMachines(deptId).filter((machine) => {
     const progress = machineDeliveryProgress(machine, items.filter((task) => task.machineId === machine.id), deptId);
@@ -77,21 +77,30 @@ function renderHomeCard({ key, dept, title, icon, ...art }) {
     <span class="home-card-title"><span>${icon}${machineText(...title)}</span></span>
     ${renderHomeArt(art)}
     <span class="home-card-stats">
-      <span>${HOME_STAT_ICONS.projects}<b>${activeProjectCount(dept.id, items)}</b> ${machineText("Dự án đang triển khai", "Active projects")}</span><i></i>
+      <span>${HOME_STAT_ICONS.projects}<b>${activeProjectCount(dept.id, items)}</b> ${machineText("Đơn hàng đang triển khai", "Active orders")}</span><i></i>
       <span>${HOME_STAT_ICONS.rate}${machineText("Tỷ lệ hoàn thành", "Completion rate")}: <b>${rate}%</b></span><i></i>
       <span>${HOME_STAT_ICONS.members}<b>${deptEmployees(dept.id).length}</b> ${machineText("Kỹ sư", "Engineers")}</span>
     </span>
   </button>`;
 }
 
-// Tab có hai nhánh Thiết kế điện / Thiết kế cơ khí; detail là dòng số liệu dưới tên bộ phận.
-function renderHomeMenu(iconName, label, tab, detail) {
+// Tab có hai nhánh Thiết kế điện / Thiết kế cơ khí; detail là số liệu bên phải tên bộ phận, before là các dòng đứng trước.
+function renderHomeMenu(iconName, label, tab, detail, before = "") {
   return `<div class="home-menu">
     <button type="button" class="home-nav-item" aria-haspopup="true">${ic(iconName)}${label}</button>
-    <div class="home-popup">${homeDepartments().map(({ dept, short, icon }) =>
-      `<button type="button" data-dept="${escapeAttr(dept.id)}" onclick="openDepartment(this.dataset.dept,'${tab}')">
-        ${icon}<span>${machineText(...short)}<small>${detail(dept.id)}</small></span></button>`).join("")}</div>
+    <div class="home-popup">${before}${homeDepartments().map(({ key, dept, short, icon }) =>
+      `<button type="button" class="${key}" data-dept="${escapeAttr(dept.id)}" onclick="openDepartment(this.dataset.dept,'${tab}')">
+        ${icon}${machineText(...short)}<small>${detail(dept.id)}</small></button>`).join("")}</div>
   </div>`;
+}
+
+function renderHomeProjectMenu() {
+  const add = hasPermission("machine:add", electricalDepartment().id)
+    ? `<button type="button" class="home-new-project" onclick="this.blur();requestNewOrder()">
+        ${ic("plus")}${machineText("Thêm đơn hàng mới", "Add new order")}</button>` : "";
+  return renderHomeMenu("folder", machineText("Đơn hàng", "Orders"), "machines",
+    (id) => `${machinesInListTab(id, "active").length} ${machineText("đơn hàng", "orders")}`,
+    `${add}<h4>${machineText("Đơn hàng hiện tại", "Current orders")}</h4>`);
 }
 
 function openHomeTasks(deptId, filter) {
@@ -144,7 +153,7 @@ function renderHomeSearchResults() {
   if (!foundMachines.length && !foundTasks.length) {
     return `<p>${machineText("Không tìm thấy máy hoặc công việc phù hợp.", "No matching machines or tasks.")}</p>`;
   }
-  return `${foundMachines.length ? `<h4>${machineText("Dự án", "Projects")}</h4>` : ""}
+  return `${foundMachines.length ? `<h4>${machineText("Đơn hàng", "Orders")}</h4>` : ""}
     ${foundMachines.map((machine) => `<div class="home-search-machine"><span>${escapeHtml(machine.name)}</span>
       ${depts.map(({ dept, short }) => `<button type="button" data-dept="${escapeAttr(dept.id)}" data-machine="${escapeAttr(machine.id)}"
         onclick="openHomeMachine(this.dataset.dept,this.dataset.machine)">${machineText(...short)}</button>`).join("")}</div>`).join("")}
@@ -192,8 +201,7 @@ function renderOverviewPage() {
       <div class="home-logo"><img src="assets/tazmo-logo.png" alt="TAZMO"><span>VN</span></div>
       <nav class="home-nav" aria-label="${machineText("Menu chính", "Main menu")}">
         <button type="button" class="home-nav-item active" aria-current="page" onclick="backToOverview()">${ic("home")}${machineText("Trang chủ", "Home")}</button>
-        ${renderHomeMenu("folder", machineText("Dự án", "Projects"), "machines",
-          (id) => `${activeProjectCount(id, deptTasks(id))} ${machineText("dự án đang triển khai", "active projects")}`)}
+        ${renderHomeProjectMenu()}
         ${renderHomeMenu("users", machineText("Thành viên", "Members"), "employees",
           (id) => `${deptEmployees(id).length} ${machineText("kỹ sư", "engineers")}`)}
         ${hasPermission("data:export") ? `<button type="button" class="home-nav-item" aria-haspopup="dialog" onclick="openReportDialog()">${ic("clipboard")}Report</button>` : ""}
@@ -207,7 +215,7 @@ function renderOverviewPage() {
         <div class="home-search">
           ${ic("search")}
           <input id="home-search" type="search" autocomplete="off" placeholder="Search" value="${escapeAttr(homeSearchQuery)}"
-            aria-label="${machineText("Tìm dự án hoặc công việc", "Search projects or tasks")}" oninput="searchHome(this.value)">
+            aria-label="${machineText("Tìm đơn hàng hoặc công việc", "Search orders or tasks")}" oninput="searchHome(this.value)">
           <div class="home-popup" id="home-search-results">${renderHomeSearchResults()}</div>
         </div>
         ${LOGIN_ENABLED ? `<button type="button" class="home-icon-btn" aria-label="${t("logout")}" title="${t("logout")}" onclick="logout()">${ic("logout")}</button>` : ""}

@@ -56,6 +56,9 @@ function historyComparable(value) {
 
 // Tên trường spec trong lịch sử. Mỗi bộ phận có danh sách spec riêng trên cùng một máy.
 const SPEC_HISTORY_LABELS = { specs: "Spec", mechanicalSpecs: "Spec cơ khí" };
+const SHORTAGE_HISTORY_LABELS = { electricalShortages: "Hàng thiếu", mechanicalShortages: "Hàng thiếu cơ khí" };
+// Danh sách trên máy được ghi lịch sử theo từng mục, thay vì cả danh sách.
+const LIST_HISTORY_LABELS = { ...SPEC_HISTORY_LABELS, ...SHORTAGE_HISTORY_LABELS };
 
 function historyFields(before, after, path = "") {
   const details = [];
@@ -66,13 +69,13 @@ function historyFields(before, after, path = "") {
     const field = path + key;
     if (/password|secret|token|^pin$|^reason$|^signatureId$|^employeeCode$|^code$/i.test(key)) {
       details.push({ field, hidden: true });
-    } else if (Object.hasOwn(SPEC_HISTORY_LABELS, key) && (Array.isArray(oldValue) || Array.isArray(newValue))) {
+    } else if (Object.hasOwn(LIST_HISTORY_LABELS, key) && (Array.isArray(oldValue) || Array.isArray(newValue))) {
       const previous = new Map((oldValue || []).map((spec) => [spec.id, spec]));
       const current = new Map((newValue || []).map((spec) => [spec.id, spec]));
       for (const id of new Set([...previous.keys(), ...current.keys()])) {
         const oldSpec = previous.get(id);
         const newSpec = current.get(id);
-        details.push(...historyFields(oldSpec || {}, newSpec || {}, `${SPEC_HISTORY_LABELS[key]} · ${newSpec?.title || oldSpec?.title} · `));
+        details.push(...historyFields(oldSpec || {}, newSpec || {}, `${LIST_HISTORY_LABELS[key]} · ${newSpec?.title || oldSpec?.title} · `));
       }
     } else if (typeof (oldValue ?? newValue) === "object" && (oldValue || newValue)) {
       details.push(...historyFields(oldValue || {}, newValue || {}, field + " · "));
@@ -89,9 +92,9 @@ function historyFields(before, after, path = "") {
    - Trường dùng chung (tên, ngày giao, Số PO...) thuộc bộ phận đã sửa, lưu ở departmentId của thay đổi.
    Bản ghi cũ luôn lưu departmentId của Thiết kế điện cho máy, nên trường dùng chung sửa trước đây nằm ở Thiết kế điện. */
 const MACHINE_HISTORY_FIELDS = {
-  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated",
+  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "electricalShortages", "Hàng thiếu", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated",
     "testingTasksCreated", "purchasingTasksCreated", "mechanicalDefaultsCreated", "electricalDefaultsCreated", "mechanicalTasksOrdered"],
-  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalDeptTasksCreated"],
+  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalShortages", "Hàng thiếu cơ khí", "mechanicalDeptTasksCreated"],
 };
 // Khóa trong folderLinks của máy. mechanical3d không có ở đây vì hai bộ phận dùng chung.
 const MACHINE_HISTORY_FOLDERS = {

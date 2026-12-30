@@ -84,7 +84,7 @@ function historyFieldLabel(field) {
     customer: ["Khách hàng", "Customer"], hasConveyor: ["Băng tải", "Conveyor"],
     orderReceivedDate: ["Ngày nhận đơn", "Order date"], po: ["Mã quản lý Tazmo", "Tazmo management code"], projectCode: ["Mã quản lý Facility", "Facility management code"], poNumber: ["Số PO", "PO number"],
     faCode: ["Mã quản lý Tazmo", "Tazmo management code"], ftCode: ["Mã quản lý Facility", "Facility management code"],
-    model: ["Model", "Model"], completed: ["Lưu trữ (dự án đã xong)", "Archived (finished project)"],
+    model: ["Model", "Model"], completed: ["Lưu trữ (đơn hàng đã xong)", "Archived (finished order)"],
     role: ["Chức vụ", "Role"], password: ["Mật khẩu", "Password"], code: ["MSNV", "Employee ID"],
     signatureId: ["Chữ ký", "Signature"],
     fromDate: ["Nghỉ từ", "From"], toDate: ["Nghỉ đến", "To"], reason: ["Lý do", "Reason"],
@@ -92,6 +92,7 @@ function historyFieldLabel(field) {
     fromTime: ["Từ giờ", "Start time"], toTime: ["Đến giờ", "End time"],
     folder: ["Thư mục", "Folder"], folderLink: ["Đường dẫn thư mục", "Folder path"], folderLinks: ["Đường dẫn thư mục", "Folder path"],
     purchaseElectrical: ["Hàng mua điện", "Electrical purchases"], purchaseMachining: ["Hàng gia công cơ khí", "Machined parts"], purchaseMechanical: ["Hàng mua cơ khí", "Mechanical purchases"],
+    "Hàng thiếu": ["Hàng thiếu", "Missing parts"], "Hàng thiếu cơ khí": ["Hàng thiếu", "Missing parts"],
     shortageElectrical: SHORTAGE_LIST_LABEL, shortageMechanical: SHORTAGE_LIST_LABEL,
     electricalShortageStatus: ["Trạng thái hàng thiếu (điện)", "Missing parts status (electrical)"], mechanicalShortageStatus: ["Trạng thái hàng thiếu (cơ khí)", "Missing parts status (mechanical)"],
     description: ["Mô tả", "Description"],
@@ -105,6 +106,9 @@ function historyValue(change, detail, side) {
   if (change.type === "machines" && detail.field === "priority") return machinePriorityLabel(value);
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? machineText("Có", "Yes") : machineText("Không", "No");
+  if (Object.values(SHORTAGE_HISTORY_LABELS).includes(detail.field.split(" · ")[0]) && detail.field.endsWith(" · status") && Object.hasOwn(SHORTAGE_STATUSES, value)) {
+    return machineText(...SHORTAGE_STATUSES[value].label);
+  }
   switch (detail.field) {
     case "progress": return value + "%";
     case "priority": return priorityInfo(value).label;
@@ -198,7 +202,7 @@ function openHistoryTarget(row) {
       const tabs = Object.keys(machineDetailTabs(machineById(id)));
       const folderKey = field.startsWith("folderLinks · ") ? field.split(" · ")[1] : "";
       const tab = field === "masterListPath" ? tabs.find((key) => ["masterList", "purchasing"].includes(key))
-        : folderKey.startsWith("shortage") || field.endsWith("ShortageStatus") ? tabs.find((key) => key === SHORTAGE_LIST_KEY)
+        : folderKey.startsWith("shortage") || field.endsWith("ShortageStatus") || Object.values(SHORTAGE_HISTORY_LABELS).includes(field.split(" · ")[0]) ? tabs.find((key) => key === SHORTAGE_LIST_KEY)
         : folderKey.startsWith("purchase") ? "purchasing"
         : folderKey && tabs.find((key) => DRAWING_FOLDER_TYPES[key]?.some((type) => type.key === folderKey));
       if (tab) setMachineDetailTab(tab);
