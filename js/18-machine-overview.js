@@ -59,19 +59,30 @@ function isTaskStarted(task) {
   return task.status === "doing" || isTaskFinished(task);
 }
 
+// Các tab bản vẽ dùng để xét mốc "Xuất bản vẽ" của từng bộ phận.
+const DRAWING_GROUPS = {
+  electrical: ["mechanical", "electrical"],
+  mechanical: ["drawingLayout", "drawing3d", "drawingDetail"],
+};
+
 // Vị trí của máy trên timeline, tính theo số thứ tự mốc:
-// 0 báo giá, 1 nhận đơn hàng, 2 bắt đầu, 3 Tachiai, 4 xuất hàng.
+// 0 báo giá, 1 nhận đơn hàng, 2 bắt đầu, 3 chốt thiết kế, 4 xuất bản vẽ, 5 Tachiai, 6 xuất hàng.
 // "Bắt đầu" chỉ tính là đã tới khi có công việc "Đang làm" trở lên; ngày chỉ là dự kiến.
+// "Chốt thiết kế" tới khi máy đã bắt đầu và đã tới ngày chốt, hoặc khi đã xuất bản vẽ.
+// "Xuất bản vẽ" tới khi mọi công việc bản vẽ đã xong.
 // "Tachiai" là ngày khách hàng tới xem chạy máy: chỉ tới khi đã tới ngày đó và xong mọi công việc trước Tachiai.
-// Giữa hai mốc này, vị trí chạy theo % các công việc trước Tachiai.
+// Từ "Bắt đầu" tới "Tachiai", vị trí chạy theo % các công việc trước Tachiai nhưng luôn dừng trước mốc chưa tới.
 // Từ "Tachiai", vị trí chạy theo % hồ sơ xuất máy, chỉ tới "Xuất hàng" khi mọi việc đã xong.
-function machineTimelinePosition({ quoting, started, overall, shippingTasks }) {
+function machineTimelinePosition({ quoting, started, designFixedDate, drawingTasks, overall, shippingTasks }) {
   if (quoting) return 0;
   const { demo } = overall;
   // Ngày tạm tính không giữ lại máy đã xong hết công việc.
-  if (overall.status === "done" && (demo.estimated || !(demo.days > 0))) return 4;
-  if (demo.reached) return 3 + Math.min(machineProgress(shippingTasks).percent / 100, 0.95);
-  return started ? 2 + Math.min(demo.percent / 100, 0.95) : 1;
+  if (overall.status === "done" && (demo.estimated || !(demo.days > 0))) return 6;
+  if (demo.reached) return 5 + Math.min(machineProgress(shippingTasks).percent / 100, 0.95);
+  if (!started) return 1;
+  const issued = drawingTasks.length > 0 && drawingTasks.every(isTaskFinished);
+  const reached = issued ? 4 : designFixedDate && designFixedDate <= leaveToday() ? 3 : 2;
+  return Math.max(reached, Math.min(2 + 3 * demo.percent / 100, reached + 0.95));
 }
 
 // Đếm ngược tới ngày Tachiai; sau Tachiai chỉ còn đóng gói nên không đếm nữa.
@@ -102,7 +113,9 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
   const overall = machineDeliveryProgress(machine, tasks, activeDeptId);
   const start = quoting ? "" : earliestStartDate(tasks);
   const position = machineTimelinePosition({ quoting, overall,
-    started: tasks.some(isTaskStarted), shippingTasks: groupItems("shipping") });
+    started: tasks.some(isTaskStarted), designFixedDate: machine.designFixedDate,
+    drawingTasks: DRAWING_GROUPS[mechanical ? "mechanical" : "electrical"].flatMap(groupItems),
+    shippingTasks: groupItems("shipping") });
   const info = [
     [machineText("Tên dự án", "Project name"), machine.name],
     [machineText("Khách hàng", "Customer"), machine.customer],
@@ -121,6 +134,8 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
     [quoteLabel, machine.quoteDate],
     [machineText("Nhận đơn hàng", "Order received"), machine.orderReceivedDate],
     [machineText("Bắt đầu", "Start"), start],
+    [machineText("Chốt thiết kế", "Design finalized"), machine.designFixedDate],
+    [machineText("Xuất bản vẽ", "Drawings issued"), machine.drawingIssueDate],
     ["Tachiai", overall.demo.date,
       overall.demo.estimated && `${fmtDate(overall.demo.date)}<small>(${machineText("dự tính", "estimated")})</small>`],
     [machineText("Ngày Xuất Hàng", "Shipping date"), quoting ? "" : machine.deliveryDate, quoting && quoteLabel],
@@ -154,7 +169,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
       <section class="mo-time">
         <h3>${ic("calendar")} ${machineText("Thời gian dự án","Project timeline")} ${renderMachineScheduleBadge(overall.status)}</h3>
         <div class="mo-milestones">${milestones.map(([label,date,text],index) => `<div class="${position >= index ? "reached" : ""}" style="--fill:${Math.max(0, Math.min(1, position - index + 1))}">
-          <i></i><strong>${label}</strong>${text || fmtDate(date)}</div>`).join("")}</div>
+          <i></i><strong>${label}</strong><span>${text || fmtDate(date)}</span></div>`).join("")}</div>
         ${renderMachineDemoWarning(overall.demo)}
         <div class="mo-bottom">
           <div><strong>${quoting && !mechanical ? machineText("Tiến độ thiết kế báo giá","Quotation design progress") : machineText("Tiến độ tổng thể","Overall progress")}</strong>${overviewBar(overall.percent)}</div>

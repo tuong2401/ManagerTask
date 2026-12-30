@@ -667,6 +667,8 @@ async function saveWorkspaceMachine(event) {
     manager: fields.get("manager").trim(),
     quoteDate: fields.get("quoteDate"),
     orderReceivedDate: fields.get("orderReceivedDate"),
+    designFixedDate: fields.get("designFixedDate"),
+    drawingIssueDate: fields.get("drawingIssueDate"),
     machineTestDate: fields.get("machineTestDate"),
     deliveryDate: fields.get("deliveryDate"),
   };
@@ -972,6 +974,8 @@ function renderWorkspaceMachineForm(machine) {
         <label>${machineText("Quản lý chính", "Main manager")}<input name="manager" value="${escapeAttr(machine?.manager || "")}"></label>
         <label>${machineText("Ngày thiết kế báo giá", "Quotation design date")}<input name="quoteDate" type="date" value="${escapeAttr(machine?.quoteDate || "")}"></label>
         <label>${machineText("Ngày nhận đơn hàng", "Order received date")}<input name="orderReceivedDate" type="date" value="${escapeAttr(machine?.orderReceivedDate || "")}"></label>
+        <label>${machineText("Ngày chốt thiết kế", "Design finalized date")}<input name="designFixedDate" type="date" value="${escapeAttr(machine?.designFixedDate || "")}"></label>
+        <label>${machineText("Ngày xuất bản vẽ", "Drawing issue date")}<input name="drawingIssueDate" type="date" value="${escapeAttr(machine?.drawingIssueDate || "")}"></label>
         <label>${machineText("Ngày Tachiai", "Tachiai date")}<input name="machineTestDate" type="date" value="${escapeAttr(machine?.machineTestDate || "")}"></label>
         <label>${machineText("Ngày giao hàng", "Delivery date")}<input name="deliveryDate" type="date" value="${escapeAttr(machine?.deliveryDate || "")}"></label>
         <div class="machine-options">

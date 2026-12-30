@@ -39,8 +39,10 @@
 }
 .mo-time { display:flex; flex-direction:column; justify-content:space-between; }
 .mo-time .machine-schedule-badge { margin-left:auto; background:#e7f5ee; padding:6px 10px; border-radius:12px; }
-.mo-milestones { display:flex; justify-content:space-between; margin:12px 10% 22px 0; }
-.mo-milestones > div { width:100%; display:grid; align-content:start; justify-items:center; position:relative; gap:4px; text-align:center; }
+/* Các mốc dùng chung hàng (subgrid) nên ngày vẫn thẳng hàng khi tên mốc xuống dòng. */
+.mo-milestones { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); grid-template-rows:repeat(3,auto); row-gap:4px; margin:12px 0 22px; }
+.mo-milestones > div { display:grid; grid-row:span 3; grid-template-rows:subgrid; justify-items:center; position:relative; padding:0 3px; text-align:center; }
+.mo-milestones small { display:block; }
 .mo-milestones > div + div::before { content:""; position:absolute; top:9px; width:100%; right:50%; border-top:2px dashed #b7c7cf; }
 .mo-milestones > div + div::after { content:""; position:absolute; top:9px; width:calc(var(--fill) * 100%); left:-50%; height:2px; background:var(--ocean); }
 .mo-milestones i { z-index:1; width:20px; height:20px; border-radius:50%; border:2px solid #a4bcc7; background:white; }
@@ -93,7 +95,7 @@
 @media(max-width:560px){
   .mo-info { grid-template-columns:1fr; gap:10px; }
   .mo-art { max-width: 100%; }
-  .mo-milestones { margin-right:0; font-size:12px; }
+  .mo-milestones { grid-auto-columns:minmax(74px,1fr); overflow-x:auto; font-size:12px; }
   .mo-stats > div { flex-basis:calc(50% - 6px); padding:8px; gap:4px; }
   .mo-stats > div .ic { width:30px; height:30px; padding:5px; }
 }
