@@ -38,6 +38,7 @@ const TRANSLATIONS = {
     "col_end": "Ngày End",
     "col_deadline": "Deadline",
     "col_notes": "Ghi chú",
+    "col_folder_link": "Đường dẫn thư mục",
 
     // --- Overview & Dashboard ---
     "total_tasks": "Tổng task",
@@ -270,6 +271,7 @@ const TRANSLATIONS = {
     "col_end": "End Date",
     "col_deadline": "Deadline",
     "col_notes": "Notes",
+    "col_folder_link": "Folder path",
     // --- Overview & Dashboard ---
     "total_tasks": "Total Tasks",
     "overdue": "Overdue",

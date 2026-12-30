@@ -15,26 +15,33 @@ function canClearChangeHistory() {
   return !LOGIN_ENABLED || ["admin", "director"].includes(currentUser?.accessLevel);
 }
 
+// Chỉ xóa lịch sử của bộ phận đang mở, lịch sử của bộ phận kia giữ nguyên.
 async function clearChangeHistory() {
-  if (!canClearChangeHistory() || clearingChangeHistory ||
-      !confirm(machineText("Xóa toàn bộ lịch sử thay đổi của cả hai bộ phận Thiết kế điện và Thiết kế cơ khí?",
-        "Delete all change history of both the Electrical and Mechanical Design departments?"))) return;
+  const dept = departmentById(activeDeptId);
+  if (!dept || !canClearChangeHistory() || clearingChangeHistory ||
+      !confirm(machineText(`Xóa toàn bộ lịch sử thay đổi của bộ phận ${dept.name}? Lịch sử của bộ phận khác được giữ nguyên.`,
+        `Delete all change history of ${dept.name}? The history of other departments is kept.`))) return;
   clearingChangeHistory = true;
   render();
   try {
     if (IS_CONFIGURED) {
       try {
-        await deleteCollectionHistory();
+        await deleteCollectionHistory(dept.id);
       } catch (e) {
         if (e.code !== "permission-denied" || !(historyInDocument || historyError)) throw e;
       }
-      await db.collection("tcc").doc("data").update({ changeHistory: [] });
+      const docRef = db.collection("tcc").doc("data");
+      await db.runTransaction(async (transaction) => {
+        const entries = (await transaction.get(docRef)).data()?.changeHistory || [];
+        const kept = historyWithoutDept(entries, dept.id);
+        if (historyComparable(kept) !== historyComparable(entries)) transaction.update(docRef, { changeHistory: kept });
+      });
     }
-    documentHistory = [];
-    collectionHistory = [];
-    changeHistory = [];
+    documentHistory = historyWithoutDept(documentHistory, dept.id);
+    collectionHistory = historyWithoutDept(collectionHistory, dept.id);
+    changeHistory = historyWithoutDept(changeHistory, dept.id);
   } catch {
-    alert(machineText("Chưa xóa được toàn bộ lịch sử. Vui lòng thử lại.", "Could not delete all change history. Try again."));
+    alert(machineText("Chưa xóa được toàn bộ lịch sử của bộ phận. Vui lòng thử lại.", "Could not delete all change history of the department. Try again."));
   } finally {
     clearingChangeHistory = false;
     render();
@@ -76,7 +83,67 @@ function historyFields(before, after, path = "") {
   return details;
 }
 
-function collectChanges(before, after) {
+/* ---- Lịch sử của từng bộ phận ----
+   Máy dùng chung hai bộ phận nhưng mỗi thay đổi chỉ thuộc lịch sử của một bộ phận:
+   - Trường riêng của một bộ phận (spec, folder bản vẽ, hàng thiếu...) thuộc bộ phận đó.
+   - Trường dùng chung (tên, ngày giao, Số PO...) thuộc bộ phận đã sửa, lưu ở departmentId của thay đổi.
+   Bản ghi cũ luôn lưu departmentId của Thiết kế điện cho máy, nên trường dùng chung sửa trước đây nằm ở Thiết kế điện. */
+const MACHINE_HISTORY_FIELDS = {
+  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated",
+    "testingTasksCreated", "purchasingTasksCreated", "mechanicalDefaultsCreated", "electricalDefaultsCreated", "mechanicalTasksOrdered"],
+  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalDeptTasksCreated"],
+};
+// Khóa trong folderLinks của máy. mechanical3d không có ở đây vì hai bộ phận dùng chung.
+const MACHINE_HISTORY_FOLDERS = {
+  electrical: ["spec", "electrical", "mechanical", "mechanical2d", "purchaseElectrical", "shortageElectrical"],
+  mechanical: ["mechanicalLayout", "mechanicalDetail", "mechanicalTimeChart", "mechanicalPiping", "mechanicalUtility",
+    "purchaseMachining", "purchaseMechanical", "shortageMechanical"],
+};
+
+// Id bộ phận sở hữu trường của máy, rỗng khi là trường dùng chung.
+function machineFieldDeptId(field) {
+  const [name, key] = field.split(" · ");
+  const [owners, value] = name === "folderLinks" ? [MACHINE_HISTORY_FOLDERS, key] : [MACHINE_HISTORY_FIELDS, name];
+  const dept = owners.electrical.includes(value) ? electricalDepartment()
+    : owners.mechanical.includes(value) ? mechanicalDepartment() : null;
+  return dept?.id || "";
+}
+
+// Tách một thay đổi thành các phần theo bộ phận. Dùng cả khi ghi và khi đọc nên bản ghi cũ cũng về đúng bộ phận.
+function splitHistoryChange(change) {
+  if (change.type !== "machines" || !change.details) return [change];
+  const details = new Map();
+  for (const detail of change.details) {
+    const deptId = machineFieldDeptId(detail.field) || change.departmentId;
+    details.set(deptId, [...(details.get(deptId) || []), detail]);
+  }
+  return [...details].map(([departmentId, items]) => ({ ...change, departmentId, details: items }));
+}
+
+// Mỗi bộ phận có thay đổi được một bản ghi riêng.
+function historyEntries(changes, actor, createdAt) {
+  const groups = new Map();
+  for (const change of changes.flatMap(splitHistoryChange)) {
+    groups.set(change.departmentId, [...(groups.get(change.departmentId) || []), change]);
+  }
+  return [...groups.values()].map((items) => ({ actor, changes: items, createdAt }));
+}
+
+function historyWithoutDept(entries, deptId) {
+  return entries.flatMap((entry) => {
+    const changes = entry.changes.flatMap(splitHistoryChange).filter((change) => change.departmentId !== deptId);
+    return changes.length ? [{ ...entry, changes }] : [];
+  });
+}
+
+// deptId: bộ phận đang sửa, dùng cho thay đổi của máy vì máy luôn lưu với departmentId của Thiết kế điện.
+function collectChanges(before, after, deptId) {
+  const historyChange = (type, item, action) => ({
+    type, action, itemId: item.id,
+    departmentId: type === "departments" ? item.id
+      : type === "machines" && isDeptMachine(item, deptId) ? deptId : item.departmentId || "",
+    label: type === "leaveRequests" ? "" : item.name || item.title || "",
+  });
   return Object.keys(after).flatMap((type) => {
     const previous = new Map((before[type] || []).map((item) => [item.id, item]));
     const changes = [];
@@ -93,14 +160,6 @@ function collectChanges(before, after) {
     for (const item of previous.values()) changes.push(historyChange(type, item, "delete"));
     return changes;
   });
-}
-
-function historyChange(type, item, action) {
-  return {
-    type, action, itemId: item.id,
-    departmentId: type === "departments" ? item.id : item.departmentId || "",
-    label: type === "leaveRequests" ? "" : item.name || item.title || "",
-  };
 }
 
 function currentStorageData() {
@@ -280,7 +339,7 @@ function initStorage() {
 }
 
 /* ===================== LỊCH SỬ THAY ĐỔI ===================== */
-// Mỗi lần lưu ghi một document riêng trong collection "tcc" để document "data" không phình to.
+// Mỗi lần lưu ghi document riêng trong collection "tcc", mỗi bộ phận có thay đổi một document, để document "data" không phình to.
 // createdAt chỉ có ở document lịch sử, nên sắp xếp theo trường này sẽ không lấy document "data".
 const HISTORY_PAGE_SIZE = 300;
 let historyLimit = HISTORY_PAGE_SIZE;
@@ -332,21 +391,33 @@ function showMoreHistory() {
   render();
 }
 
-async function deleteCollectionHistory() {
+// Document cũ có thể chứa thay đổi của cả hai bộ phận: chỉ bỏ phần của bộ phận cần xóa.
+async function deleteCollectionHistory(deptId) {
+  let last = null;
   for (;;) {
-    const page = await historyQuery().limit(400).get({ source: "server" });
+    const query = historyQuery().limit(400);
+    const page = await (last ? query.startAfter(last) : query).get({ source: "server" });
     if (page.empty) return;
+    last = page.docs.at(-1);
     const batch = db.batch();
-    page.docs.forEach((doc) => batch.delete(doc.ref));
+    for (const doc of page.docs) {
+      const entries = doc.data().entries || [];
+      const kept = historyWithoutDept(entries, deptId);
+      if (!kept.length) batch.delete(doc.ref);
+      else if (historyComparable(kept) !== historyComparable(entries)) batch.update(doc.ref, { entries: kept });
+    }
     await batch.commit();
   }
 }
 
-window.addEventListener("online", () => { if (hasUnsavedChanges()) saveData(); });
+window.addEventListener("online", () => { if (hasUnsavedChanges()) saveData(historyDeptId); });
 
 /* ===================== LƯU DỮ LIỆU ===================== */
 // Mỗi lúc chỉ có một lần lưu chạy. Sửa tiếp trong khi đang lưu thì gom vào một lần lưu kế tiếp.
-function saveData() {
+// historyDeptId: bộ phận vừa sửa. Lưu lại sau khi mất mạng vẫn ghi đúng bộ phận dù người dùng đã chuyển trang.
+let historyDeptId = null;
+function saveData(deptId = activeDeptId) {
+  historyDeptId = deptId || historyDeptId;
   if (!IS_CONFIGURED) return saveDemoData();
   if (!runningSave) {
     runningSave = writeChanges().finally(() => { runningSave = null; });
@@ -354,17 +425,17 @@ function saveData() {
   }
   queuedSave ??= runningSave.then(() => {
     queuedSave = null;
-    return saveData();
+    return saveData(historyDeptId);
   });
   return queuedSave;
 }
 
 async function saveDemoData() {
   const data = structuredClone(currentStorageData());
-  const changes = collectChanges(demoHistoryBaseline || {}, data);
+  const changes = collectChanges(demoHistoryBaseline || {}, data, historyDeptId);
   demoHistoryBaseline = data;
   if (changes.length) {
-    changeHistory.push({ actor: LOGIN_ENABLED ? currentUser?.name || "" : "", changes, createdAt: Date.now() });
+    changeHistory.push(...historyEntries(changes, LOGIN_ENABLED ? currentUser?.name || "" : "", Date.now()));
     if (deptTab === "history") render();
   }
 }
@@ -377,16 +448,17 @@ async function writeChanges() {
   }
   const base = serverData;
   const local = structuredClone(syncedData());
+  const deptId = historyDeptId;
   syncing = true;
   let saved = null;
   try {
     try {
-      saved = await commitChanges(base, local);
+      saved = await commitChanges(base, local, deptId);
     } catch (e) {
       if (e.code !== "permission-denied" || historyInDocument) throw e;
       historyInDocument = true;
       try {
-        saved = await commitChanges(base, local);
+        saved = await commitChanges(base, local, deptId);
       } catch (error) {
         historyInDocument = false;
         throw error;
@@ -416,7 +488,7 @@ async function writeChanges() {
   return Boolean(saved);
 }
 
-function commitChanges(base, local) {
+function commitChanges(base, local, deptId) {
   const docRef = db.collection("tcc").doc("data");
   const createdAt = Date.now();
   const actor = LOGIN_ENABLED ? currentUser?.name || "" : "";
@@ -426,15 +498,14 @@ function commitChanges(base, local) {
     const usedSignatures = new Set(data.leaveRequests.map((leave) => leave.signatureId));
     data.leaveSignatures = data.leaveSignatures.filter((signature) => usedSignatures.has(signature.id));
     const { leaveSignatures: signatures, ...records } = data;
-    const changes = collectChanges(raw, records);
+    const entries = historyEntries(collectChanges(raw, records, deptId), actor, createdAt);
     // Chỉ ghi những danh sách thực sự thay đổi, kể cả khi chỉ đổi thứ tự.
     const update = Object.fromEntries(Object.entries(data)
       .filter(([key, value]) => historyComparable(raw[key]) !== historyComparable(value)));
     if (raw.electricalRosterApplied !== 2) update.electricalRosterApplied = 2;
     const oldHistory = raw.changeHistory || [];
-    const entry = { actor, changes, createdAt };
     if (historyInDocument) {
-      if (changes.length) update.changeHistory = [...oldHistory, entry];
+      if (entries.length) update.changeHistory = [...oldHistory, ...entries];
     } else {
       const newHistoryRef = () => db.collection("tcc").doc("history-" + db.collection("tcc").doc().id);
       // Chuyển lịch sử cũ ra khỏi document "data" trong cùng transaction nên không bị mất giữa chừng.
@@ -442,7 +513,9 @@ function commitChanges(base, local) {
         transaction.set(newHistoryRef(), { createdAt: oldHistory.at(-1).createdAt || createdAt, entries: oldHistory });
         update.changeHistory = [];
       }
-      if (changes.length) transaction.set(newHistoryRef(), { createdAt, entries: [entry] });
+      for (const entry of entries) {
+        transaction.set(newHistoryRef(), { createdAt, departmentId: entry.changes[0].departmentId, entries: [entry] });
+      }
     }
     let revision = raw.revision || 0;
     if (Object.keys(update).length) {

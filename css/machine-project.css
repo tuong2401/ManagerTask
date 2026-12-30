@@ -4,7 +4,6 @@
 }
 .machine-detail-header .machine-group-tabs {
   flex: 1 1 800px;
-  justify-content: space-between;
 }
 /* Giai đoạn báo giá chỉ có vài tab nên xếp sát nhau thay vì giãn hết chiều ngang. */
 .machine-detail-header .machine-quote-tabs {
@@ -41,3 +40,76 @@
 .machine-task-heading .ic { color: var(--ocean); }
 .machine-task-heading .add-task-btn .ic { color: inherit; }
 .machine-task-heading .machine-tab-actions { margin: 0; padding: 0; }
+/* Tab có nhiều khối (Hàng mua, Spec): các khối cách nhau, nút trong hàng đường dẫn cao bằng ô nhập. */
+.machine-tab-scroll > .machine-card + .machine-card { margin-top: 16px; }
+.machine-spec-section > .machine-card { padding: 14px; box-shadow: none; }
+.machine-drawing-folder .machine-drawing-folder-row { font-size: 14px; }
+.machine-drawing-folder .machine-drawing-folder-row :is(input, button, a) { box-sizing: border-box; min-height: 38px; font-size: 14px; }
+.machine-drawing-folder .machine-drawing-folder-row :is(button, a) { display: inline-flex; align-items: center; padding: 0 14px; }
+
+/* Tab Hàng mua: số mục theo tình trạng, chấm màu trùng với màu trạng thái trong bảng. */
+.purchase-summary { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; font-size: 14px; }
+.purchase-summary > div { display: flex; align-items: center; gap: 8px; }
+.purchase-summary > div::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--state); }
+.purchase-summary .todo { --state: var(--text-dim); }
+.purchase-summary .doing { --state: var(--teal); }
+.purchase-summary .done { --state: var(--green); }
+.purchase-summary dt { color: #47605f; }
+.purchase-summary dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Đường dẫn thư mục: cột của bảng Hàng mua và khung Master List. */
+.machine-task-rows .machine-folder-cell { width: 26%; min-width: 270px; cursor: default; }
+.machine-task-rows.with-folder .machine-notes-cell { width: 11%; }
+.machine-task-rows.with-folder .machine-notes-cell textarea { min-width: 110px; }
+.machine-task-rows.with-folder .machine-progress-cell { width: 1%; }
+.machine-task-rows.with-folder select.status-select { min-width: 184px; }
+.folder-link { display: flex; align-items: center; gap: 2px; }
+.folder-link-open { display: flex; align-items: center; flex: 1; gap: 8px; width: 0; padding: 4px 6px 4px 0; border-radius: 6px; color: #035b52; text-decoration: none; }
+.folder-link-open:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.folder-link-open > .ic { flex-shrink: 0; width: 18px; height: 18px; }
+.folder-link-open > span { display: grid; min-width: 0; line-height: 1.35; }
+.folder-link-open :is(b, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.folder-link-open b { font-size: 13.5px; font-weight: 600; }
+.folder-link-open small { color: #47605f; font-size: 12px; }
+.department-workspace .folder-link-icon { display: inline-grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #47605f; }
+.department-workspace .folder-link-icon:hover { border-color: #9bc6c0; background: #f3fffd; color: #035b52; }
+.department-workspace .folder-link-icon.save { border-color: #035b52; background: #035b52; color: #fff; }
+.department-workspace .folder-link-icon.copied { color: var(--green); }
+.department-workspace .folder-link-add { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px dashed #6fa8a0; border-radius: 6px; background: transparent; color: #035b52; font-size: 13px; font-weight: 600; }
+.department-workspace .folder-link-add:hover { border-style: solid; background: #f3fffd; }
+:is(.folder-link-open, .folder-link-icon, .folder-link-add):focus-visible { outline: 2px solid #035b52; outline-offset: 1px; }
+.folder-link-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.folder-link-form input { flex: 1; min-width: 0; min-height: 36px; box-sizing: border-box; font-size: 13.5px; }
+.folder-link-form .form-error:not(:empty) { flex-basis: 100%; font-size: 12.5px; line-height: 1.4; }
+
+.machine-card.machine-master-list { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.machine-master-list h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.machine-master-list h3 .ic { color: var(--ocean); }
+.master-list-path { display: grid; flex: 1 1 320px; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.master-list-path small { color: #47605f; font-size: 12.5px; }
+.master-list-actions { display: flex; align-items: center; gap: 4px; }
+.master-list-actions .btn-primary { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; margin-left: 8px; padding: 0 16px; border-radius: 8px; font-size: 14px; text-decoration: none; }
+.machine-master-list .folder-link-form { flex: 1 1 320px; }
+
+/* Tab Danh sách hàng thiếu: trạng thái đang chọn tô màu, đường dẫn dùng lại kiểu của Master List. */
+.machine-card.machine-shortage { gap: 18px; padding: 20px; }
+.machine-shortage h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.machine-shortage h3 .ic { color: var(--ocean); }
+.shortage-status { min-width: 0; margin: 0; padding: 0; border: 0; }
+.shortage-status legend, .shortage-link h4 { margin: 0; padding: 0; color: #47605f; font-size: 14px; font-weight: 600; }
+.shortage-status legend { margin-bottom: 8px; }
+.shortage-status > div { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid #c3dbd7; border-radius: 10px; background: #edf5f4; }
+.shortage-status label { position: relative; cursor: pointer; }
+.shortage-status input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.shortage-status span { display: block; padding: 9px 18px; border-radius: 7px; color: #47605f; font-size: 14px; font-weight: 600; }
+.shortage-status label:hover span { background: #fff; }
+.shortage-status .unset input:checked + span { background: #fff; color: #1c2530; box-shadow: 0 1px 3px #0b3b3633; }
+.shortage-status .missing input:checked + span { background: #f6c566; color: #4d2e00; }
+.shortage-status .enough input:checked + span { background: #1e7a4b; color: #fff; }
+.shortage-status input:focus-visible + span { outline: 2px solid #035b52; outline-offset: 2px; }
+.shortage-status:disabled label { cursor: default; }
+.shortage-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.shortage-link h4 { flex-basis: 100%; }
+.shortage-link .folder-link-form { flex: 1 1 320px; max-width: 900px; }
+.shortage-link .master-list-path { flex: 0 1 auto; }
+@media (max-width: 480px) { .shortage-status span { padding-inline: 9px; font-size: 13px; } }

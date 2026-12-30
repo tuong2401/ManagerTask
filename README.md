@@ -31,8 +31,8 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 12-actions-task.js       Thao tác công việc (CRUD) + modal chi tiết
     ├── 13-actions-machine.js    Thao tác máy
     ├── 14-data-tools.js         Khôi phục dữ liệu mẫu & Xuất Excel
-    ├── 14-report.js            Report tiến độ: gom dữ liệu, nút xuất, hộp thoại chọn máy
-    ├── 14-report-excel.js      Dựng file Excel của report (sheet, công thức, biểu đồ)
+    ├── 14-report.js            Report tiến độ: ghép công việc vào dòng của mẫu, nút xuất, hộp thoại chọn máy
+    ├── 14-report-excel.js      Điền số liệu vào file mẫu của khách (templates/report-template.js)
     ├── 15-donut.js              Hàm dựng biểu đồ donut (SVG)
     ├── 15-gears.js             Bánh răng quay ở tiêu đề trang Thiết kế cơ khí
     ├── 16-dashboard.js          Khối Dashboard dùng chung (Tổng quan + Bộ phận)
@@ -66,7 +66,9 @@ trình duyệt) — không cần cài đặt gì thêm. Khi chưa cấu hình Fi
 (`js/01-config.js`), app tự chạy "chế độ xem thử" với dữ liệu mẫu.
 # Lịch sử thay đổi
 
-Mỗi lần lưu có thay đổi sẽ ghi một document `tcc/history-…` gồm `createdAt` và `entries`, trong cùng transaction với dữ liệu. Lịch sử cũ trong trường `changeHistory` của `tcc/data` được chuyển sang document `tcc/history-…` ở lần lưu đầu tiên.
+Mỗi bộ phận có lịch sử riêng. Mỗi lần lưu có thay đổi sẽ ghi một document `tcc/history-…` cho từng bộ phận có thay đổi, gồm `createdAt`, `departmentId` và `entries`, trong cùng transaction với dữ liệu. Lịch sử cũ trong trường `changeHistory` của `tcc/data` được chuyển sang document `tcc/history-…` ở lần lưu đầu tiên.
+
+Công việc, nhân viên và đơn nghỉ thuộc lịch sử của bộ phận quản lý mục đó. Với máy dùng chung, trường riêng của một bộ phận (spec, folder bản vẽ, hàng thiếu…) thuộc bộ phận đó; trường dùng chung (tên, ngày giao, Số PO…) thuộc bộ phận đã sửa. Bản ghi cũ không ghi bộ phận đã sửa, nên thay đổi trường dùng chung trước đây chỉ hiện ở Thiết kế điện. Khi thêm trường hoặc folder riêng cho một bộ phận, khai báo ở `MACHINE_HISTORY_FIELDS` hoặc `MACHINE_HISTORY_FOLDERS` trong `js/05-storage.js`.
 
 Security Rules cần cho đọc và ghi mọi document trong collection `tcc`. Nếu Rules chỉ cho phép `tcc/data`, ứng dụng vẫn lưu được nhưng tiếp tục ghi lịch sử vào trường `changeHistory` như trước.
 
@@ -74,7 +76,7 @@ Security Rules cần cho đọc và ghi mọi document trong collection `tcc`. N
 
 Khi lưu, ứng dụng chỉ áp dụng phần vừa sửa lên dữ liệu mới nhất trên server, nên hai người sửa hai chỗ khác nhau không ghi đè nhau. Nếu cùng sửa một trường của cùng một mục, lần lưu sau được giữ. Trường `revision` của `tcc/data` tăng sau mỗi lần lưu để bỏ qua dữ liệu đồng bộ tới trễ.
 
-Nút **Xóa toàn bộ lịch sử** xóa các document `tcc/history-…` và đặt trường `changeHistory` về danh sách rỗng sau khi xác nhận. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.
+Nút **Xóa lịch sử bộ phận này** chỉ xóa lịch sử của bộ phận đang mở sau khi xác nhận. Document cũ chứa thay đổi của cả hai bộ phận thì chỉ bỏ phần của bộ phận đó. Các bản ghi trong collection con từ phiên bản cũ không tự chuyển sang trường mới.
 
 # Mở folder và file trên máy
 
@@ -86,7 +88,9 @@ Trình duyệt không cho trang web tự chạy file hay kiểm tra link đã đ
 
 Với đường dẫn tới file, script chỉ mở thẳng các loại trong `$documentTypes` (Excel, CSV, PDF, Word). Loại file khác, kể cả `.exe` và `.bat`, chỉ được chọn sẵn trong File Explorer, không chạy. Máy đã chạy `Grant-Folder-Access.bat` bản cũ chỉ mở được folder, nên cần chạy lại bản mới một lần; trang tự hiện hướng dẫn khi bấm vào link mở file lần đầu.
 
-Chữ **Master List** mở File Explorer ở `MASTER_LIST_FOLDER` (khai báo trong `js/18-machine-workspace.js`) với từ khóa là mã Facility, ví dụ `*FT-48447`. Link này dùng giao thức `search-ms:` có sẵn của Windows nên không cần `Grant-Folder-Access.bat`. Máy chưa có mã Facility thì mở folder chung. Máy có nhập đường dẫn riêng ở tab **Master List** (trường `masterListPath`, dùng chung cho hai bộ phận) thì mở đường dẫn đó.
+Chữ **Master List** mở File Explorer ở `MASTER_LIST_FOLDER` (khai báo trong `js/18-machine-workspace.js`) với từ khóa là mã Facility, ví dụ `*FT-48447`. Link này dùng giao thức `search-ms:` có sẵn của Windows nên không cần `Grant-Folder-Access.bat`. Máy chưa có mã Facility thì mở folder chung. Máy có nhập đường dẫn riêng ở phần **Master List** trong tab Hàng mua (trường `masterListPath`, dùng chung cho hai bộ phận) thì mở đường dẫn đó.
+
+Trong tab Hàng mua, cột **Đường dẫn thư mục** lưu đường dẫn của từng công việc: công việc có sẵn lưu ở `folderLinks` của máy, công việc khác lưu ở `folderLink` của công việc. Hàng mua điện chưa nhập thì mở folder kỳ hạn chung `PURCHASE_SCHEDULE_FOLDER`.
 
 # Hai bộ phận thiết kế
 
@@ -96,26 +100,41 @@ Hai bộ phận dùng chung danh sách máy: thêm, sửa hoặc xóa máy ở m
 
 Trang **Danh sách đơn hàng** có hai tab: dự án đang thực hiện và dự án đã xong. Nút **Lưu trữ** đặt `completed: true` cho máy, nút **Khôi phục** đặt lại `false`. Máy đã lưu trữ được tính là hoàn thành ở cả hai bộ phận.
 
-Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`.
+Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility (`FT-…`) lưu ở trường `projectCode`, Số PO của khách lưu ở trường `poNumber`.
 
-Các tab công việc của Thiết kế cơ khí khai báo ở `MECHANICAL_DEPT_GROUPS` trong `js/18-machine-workspace.js`. Trang này không tạo sẵn công việc.
+Bộ tab của từng máy khai báo ở `MACHINE_GROUPS` (Thiết kế điện) và `MECHANICAL_DEPT_GROUPS` (Thiết kế cơ khí) trong `js/18-machine-workspace.js`; công việc có sẵn ở `MACHINE_DEFAULT_TASKS` và `MECHANICAL_DEPT_DEFAULT_TASKS`, được thêm khi tạo máy hoặc khi mở máy lần đầu ở bộ phận đó. Công việc lưu trước khi đổi bộ tab giữ nguyên dữ liệu, `machineTaskTab` đưa vào tab mới khi hiển thị: LR Cơ khí của Thiết kế điện vào tab Lắp ráp điện, List điện cũ vào tab List điện, nhóm không còn tab vào Công việc khác. Thiết kế cơ khí chỉ hiện tab Spec khi máy đã có spec cơ khí.
+
+Tab **Danh sách hàng thiếu** của mỗi bộ phận lưu trạng thái ở `electricalShortageStatus` hoặc `mechanicalShortageStatus` (`missing`, `enough`, trống là chưa cập nhật) và đường dẫn ở `folderLinks`. Tab Tổng quan hiện mục này trong Tiến độ theo hạng mục, không tính vào tiến độ tổng thể và không vào report.
 
 # Report tiến độ (Excel)
 
-- **Danh sách đơn hàng** của mỗi bộ phận: nút **Report** mở hộp thoại chọn máy, file chỉ gồm công việc của bộ phận đó.
-- **Trang của một máy**, tab Tổng quan: nút **Report** ở cuối thanh số liệu tạo file một sheet cho máy đó, chỉ gồm công việc của bộ phận đang mở.
-- **Trang chủ**: nút **Report** mở hộp thoại chọn máy, file gồm công việc của cả hai bộ phận.
+Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi bộ phận và ở tab Tổng quan của từng máy. File theo mẫu của khách (dp-02-0013) và luôn gồm tiến độ của cả Thiết kế điện và Thiết kế cơ khí.
 
-Tên file (ngày dạng `YYYYMMDD`):
+- Một máy: tên file là tên dự án. Nhiều máy: `Report_All_YYYYMMDD.xlsx`.
+- Mỗi máy hai sheet: `<Số PO>` và `<Số PO>工程表`. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy. Tên trùng được thêm (2), (3).
+- Dòng thiếu ngày bắt đầu, ngày kết thúc, hoặc đã tới hạn mà thiếu % được tô chữ đỏ, và tự về màu đen khi nhập đủ. Hạng mục không áp dụng thì nhập `-` vào ô ngày.
+- Lịch 工程表 bắt đầu từ tháng có ngày sớm nhất của máy.
 
-| Nơi xuất | Một máy | Tất cả máy | Chọn vài máy |
-| --- | --- | --- | --- |
-| Trang chủ | `Report_FA#2601_20261230.xlsx` | `Report_AllOrder_20261230.xlsx` | `Report_3Orders_20261230.xlsx` |
-| Bộ phận | `Report_ThietKeDien_FA#2601_20261230.xlsx` | `Report_ThietKeDien_AllOrder_20261230.xlsx` | `Report_ThietKeDien_3Orders_20261230.xlsx` |
+Dòng của mẫu ← công việc trên web. Tab có một mục khai báo ở `REPORT_TAB_ROWS` (`js/14-report.js`): mọi công việc trong tab vào cùng dòng. Tab có nhiều mục dùng `reportRow` của công việc có sẵn, nhận theo id nên đổi tên vẫn đúng dòng.
 
-Mỗi máy một sheet, tên sheet là mã Tazmo; máy chưa có mã dùng mã Facility, rồi tới tên máy. Các nhóm không đưa vào report khai báo ở `REPORT_EXCLUDED_GROUPS` trong `js/14-report.js`.
+| Dòng | Công việc |
+| --- | --- |
+| 全体配置図, 各部位組立図, 部品図 | Cơ khí: tab Bản vẽ layout, Bản vẽ lắp ráp, Bản vẽ chi tiết gia công |
+| ﾀｲﾑﾁｬｰﾄ, 配管系統図, ﾕｰﾃｨﾘﾃｨｰ使用量 | Cơ khí: tab Time chart, Sơ đồ hệ thống đường ống, Bảng nhu cầu sử dụng Utility |
+| 図面検討会 | Tab Họp & trao đổi của cả hai bộ phận (% là tỉ lệ cuộc họp đã hoàn thành) |
+| 電気回路図面, 盤装図, 電気購入部品ﾘｽﾄ | Điện: tab Bản vẽ điện, Bản vẽ cơ khí (box điện), List điện |
+| 電気ｿﾌﾄ図面 | Điện: Tài liệu thiết kế phần mềm điều khiển |
+| 機械加工部品, 機械購入品 | Cơ khí: Hàng gia công cơ khí, Hàng mua cơ khí |
+| 電気購入品 | Điện: Hàng mua điện |
+| 操作盤組込・製作, 2次側配線 | Điện: Lắp ráp và chế tạo tủ điều khiển, Đấu nối dây điện thứ cấp |
+| 機械組立, メカ調整 | Cơ khí: Lắp ráp cơ khí, Căn chỉnh cơ khí |
+| 通電、I/Oチェック, 手動デバッグ, 試運転調整, 立会検査 | Điện: bốn công việc có sẵn của tab Test máy (Tachiai chưa nhập ngày thì lấy ngày Tachiai của máy) |
+| 出荷・輸送 | Ngày giao hàng của máy |
+| 完成図書 | Tab Hồ sơ xuất máy của cả hai bộ phận |
 
-Sheet máy và Overview nối với nhau bằng công thức. `js/vendor/` chứa ExcelJS 4.4.0 và JSZip 3.10.1 (giấy phép MIT), chỉ được nạp khi xuất report lần đầu.
+Các dòng khác để trống và tô đỏ để nhập tay. Công việc tự thêm trong tab có nhiều mục, và tab Công việc khác không vào report. Công việc mẫu cũ của Thiết kế điện (`MACHINE_OLD_DEFAULT_TASKS`) vẫn vào đúng dòng, và được bỏ qua khi chưa ai nhập gì mà dòng đó có công việc khác.
+
+`templates/report-template.js` chứa file mẫu đã bỏ số liệu cũ. `js/vendor/` chứa JSZip 3.10.1 (giấy phép MIT), chỉ được nạp khi xuất report lần đầu.
 
 # Password Đơn hàng
 

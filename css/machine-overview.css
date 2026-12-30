@@ -70,6 +70,7 @@
 .mo td button { display:flex; align-items:center; gap:10px; border:0; background:none; font-weight:700; }
 .mo td .ic { color:var(--ocean); width:18px; height:18px; }
 .overview-status { display:inline-block; padding:5px 9px; border-radius:12px; background:#e7ebf0; }
+.overview-status.missing { background:#fbe7c3; color:#6f4300; }
 .overview-status.doing,.overview-status.done { background:#d9f4e5; color:#056041; }
 .mo-chart { display:grid; grid-template-columns:40% 1fr; gap:6%; align-items:center; }
 .mo-chart svg { width:100%; height:auto; max-width:180px; margin:auto; }
