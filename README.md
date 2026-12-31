@@ -119,7 +119,7 @@ Bộ tab của từng máy khai báo ở `MACHINE_GROUPS` (Thiết kế điện)
 
 Công việc có sẵn là nguồn của file report nên không xóa được: nút xóa hiện hộp thoại nêu mục report tương ứng (`isLockedDefaultTask` trong `js/12-actions-task.js`). Bốn việc cố định của tab Hàng mua (`fixed`) thì ẩn luôn nút xóa. Công việc mẫu cũ trong `MACHINE_OLD_DEFAULT_TASKS` và công việc tự thêm thì xóa được.
 
-Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu ở `electricalShortages` hoặc `mechanicalShortages` của máy; mỗi dòng gồm `id`, `title`, `status` (`missing`, `enough`), `folder`, `notes`. Dữ liệu nhập trước khi có bảng (`electricalShortageStatus`, `mechanicalShortageStatus` và đường dẫn trong `folderLinks`) hiện thành dòng đầu tiên. Tab Tổng quan hiện tỷ lệ mục đã đủ hàng trong Tiến độ theo hạng mục (bảng trống là đã đủ hàng), không tính vào tiến độ tổng thể và không vào report.
+Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu ở `electricalShortages` hoặc `mechanicalShortages` của máy; mỗi dòng gồm `id`, `title`, `status` (`missing`, `enough`), `folder`, `notes`. Dữ liệu nhập trước khi có bảng (`electricalShortageStatus`, `mechanicalShortageStatus` và đường dẫn trong `folderLinks`) hiện thành dòng đầu tiên. Tab Tổng quan hiện tỷ lệ mục đã đủ hàng trong Tiến độ theo hạng mục (bảng trống là không thiếu hàng, dòng chưa đổi trạng thái là thiếu hàng), không tính vào tiến độ tổng thể và không vào report.
 
 # Ẩn hoặc hiện tab của máy
 

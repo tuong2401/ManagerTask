@@ -1770,9 +1770,9 @@ const SHORTAGE_LIST_KEY = "shortage";
 // Khóa của đường dẫn đang sửa (editingFolderLink) là "shortage:" + id dòng; NEW_SHORTAGE_KEY là dòng đang thêm.
 const SHORTAGE_LINK_PREFIX = "shortage:";
 const NEW_SHORTAGE_KEY = "shortage:new";
-// Trạng thái trống chỉ có ở dữ liệu nhập trước khi có bảng.
+// Trạng thái trống chỉ dùng cho cả máy, khi danh sách chưa có dòng nào. Dòng chưa được đổi trạng thái là "Thiếu hàng".
 const SHORTAGE_STATUSES = {
-  "": { label: ["Chưa cập nhật", "Not updated"], color: "text-dim" },
+  "": { label: ["Không thiếu hàng", "No missing parts"], color: "green" },
   missing: { label: ["Thiếu hàng", "Parts missing"], color: "amber" },
   enough: { label: ["Đã đủ hàng", "All parts received"], color: "green" },
 };
@@ -1784,11 +1784,11 @@ function machineShortagesField() {
 // Máy đã nhập trạng thái hoặc đường dẫn trước khi có bảng: hiện thành dòng đầu tiên, được lưu vào danh sách ở lần sửa kế tiếp.
 function machineShortages(machine) {
   const saved = machine[machineShortagesField()];
-  if (Array.isArray(saved)) return saved;
+  if (Array.isArray(saved)) return saved.map((item) => item.status ? item : { ...item, status: "missing" });
   const [status, folder] = isMechanicalDept() ? [machine.mechanicalShortageStatus, machine.folderLinks?.shortageMechanical]
     : [machine.electricalShortageStatus, machine.folderLinks?.shortageElectrical];
   if (!status && !folder) return [];
-  return [{ id: "legacy-shortage", title: machineText(...SHORTAGE_LIST_LABEL), status: status || "", folder: folder || "" }];
+  return [{ id: "legacy-shortage", title: machineText(...SHORTAGE_LIST_LABEL), status: status || "missing", folder: folder || "" }];
 }
 
 function editableShortageMachine() {
@@ -1873,13 +1873,13 @@ async function deleteShortage(id) {
 function shortageProgress(items) {
   const enough = items.filter((item) => item.status === "enough").length;
   const missing = items.filter((item) => item.status === "missing").length;
-  return { total: items.length, enough, missing, percent: items.length ? Math.floor(enough * 100 / items.length) : 100,
-    status: enough === items.length ? "enough" : missing ? "missing" : "" };
+  return { total: items.length, enough, missing, percent: items.length ? Math.floor(enough * 100 / items.length) : 0,
+    status: items.length && enough === items.length ? "enough" : missing ? "missing" : "" };
 }
 
 function renderShortageRow(item, index, canEdit) {
   const disabled = canEdit ? "" : "disabled";
-  const status = Object.hasOwn(SHORTAGE_STATUSES, item.status) ? item.status : "";
+  const status = item.status === "enough" ? "enough" : "missing";
   const { color } = SHORTAGE_STATUSES[status];
   const id = escapeAttr(item.id);
   const listLabel = machineText(...SHORTAGE_LIST_LABEL);
@@ -1889,7 +1889,7 @@ function renderShortageRow(item, index, canEdit) {
       onchange="updateShortage(this.closest('tr').dataset.shortage,'title',this.value)"></td>
     <td><select id="shortage-status-${id}" class="status-select" aria-label="${t("col_status")}" style="color:var(--${color});border-color:var(--${color})" ${disabled}
       onchange="updateShortage(this.closest('tr').dataset.shortage,'status',this.value)">
-      ${Object.entries(SHORTAGE_STATUSES).filter(([key]) => key || !status).map(([key, { label }]) =>
+      ${Object.entries(SHORTAGE_STATUSES).filter(([key]) => key).map(([key, { label }]) =>
         `<option value="${key}" ${key === status ? "selected" : ""}>${machineText(...label)}</option>`).join("")}
     </select></td>
     <td class="machine-folder-cell">${renderFolderLinkCell(SHORTAGE_LINK_PREFIX + item.id,
@@ -1922,7 +1922,7 @@ function renderMachineShortage(machine) {
       <thead><tr>${headings.map((label) => `<th scope="col">${label}</th>`).join("")}${canEdit ? `<th scope="col" aria-label="${t("btn_delete")}"></th>` : ""}</tr></thead>
       <tbody>${items.map((item, index) => renderShortageRow(item, index, canEdit)).join("")}
       ${adding ? renderShortageDraftRow(items.length + 1)
-        : items.length ? "" : `<tr><td colspan="${headings.length + 1}" class="empty-table">${machineText("Chưa có hàng thiếu nào trong danh sách.", "No missing parts in the list yet.")}</td></tr>`}
+        : items.length ? "" : `<tr><td colspan="${headings.length + 1}" class="empty-table">${machineText("Không thiếu hàng.", "No missing parts.")}</td></tr>`}
       </tbody></table></div>
   </section>`;
 }
