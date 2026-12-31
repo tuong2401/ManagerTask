@@ -52,6 +52,8 @@ function resetDepartmentView(id) {
   filterId = null;
   taskMachineFilter = "";
   taskSummaryFilter = "total";
+  taskSearchQuery = "";
+  taskSort = { key: "deadline", desc: false };
   dashboardMachineFilter = "";
   showTaskForm = false; showEmpForm = false; showLeaveForm = false; showMachineForm = false;
   editingLeaveId = null;
