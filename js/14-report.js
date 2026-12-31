@@ -81,7 +81,7 @@ function reportMachineRows(machine, today) {
   const groups = {};
   for (const dept of reportDepartments()) {
     for (const task of deptTasks(dept.id)) {
-      if (task.machineId !== machine.id || !isMachineStageTask(machine, task)) continue;
+      if (task.machineId !== machine.id || !isMachineProgressTask(machine, task)) continue;
       const row = reportRowOf(task);
       if (row) (groups[row] ||= []).push(task);
     }
@@ -100,6 +100,19 @@ function reportMachineRows(machine, today) {
     rows[row] = { ...reportDates(items), symbol: reportSymbol(items, today), percent: machineProgress(items).percent, notes: reportNotes(items) };
   }
   return rows;
+}
+
+// Dòng của tab đang ẩn: để trống và không tô đỏ. Dòng còn tab khác đang hiện hoặc đã có số liệu thì vẫn như bình thường.
+function reportUnusedRows(machine, rows) {
+  const hidden = new Set();
+  const shown = new Set(Object.keys(rows).map(Number));
+  for (const dept of reportDepartments()) {
+    const mechanical = isMechanicalDept(dept.id);
+    const tabRows = [...Object.entries(REPORT_TAB_ROWS[mechanical ? "mechanical" : "electrical"]),
+      ...(mechanical ? MECHANICAL_DEPT_DEFAULT_TASKS : MACHINE_DEFAULT_TASKS).map(({ group, reportRow }) => [group, reportRow])];
+    for (const [tab, row] of tabRows) if (row) (isMachineTabHidden(machine, tab, dept.id) ? hidden : shown).add(row);
+  }
+  return [...hidden].filter((row) => !shown.has(row));
 }
 
 // Tên sheet là Số PO. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy.
@@ -124,10 +137,11 @@ function nameReportSheets(list) {
 function buildReportData(list) {
   const now = new Date();
   const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-  const machines = list.map((machine) => ({
-    name: machine.name || "", poNumber: machine.poNumber || "", tazmo: machineFaCode(machine), facility: machineFtCode(machine),
-    rows: reportMachineRows(machine, today),
-  }));
+  const machines = list.map((machine) => {
+    const rows = reportMachineRows(machine, today);
+    return { name: machine.name || "", poNumber: machine.poNumber || "", tazmo: machineFaCode(machine), facility: machineFtCode(machine),
+      rows, unusedRows: reportUnusedRows(machine, rows) };
+  });
   nameReportSheets(machines);
   return { machines, today };
 }
@@ -150,7 +164,7 @@ function reportMachineStatus(progresses) {
 
 function reportMachineSummary(machine, departments) {
   const parts = departments.map((dept) => {
-    const items = deptTasks(dept.id).filter((task) => task.machineId === machine.id && isMachineStageTask(machine, task) &&
+    const items = deptTasks(dept.id).filter((task) => task.machineId === machine.id && isMachineProgressTask(machine, task) &&
       !REPORT_EXCLUDED_GROUPS.includes(task.machineGroup));
     return { items, progress: machineDeliveryProgress(machine, items, dept.id) };
   });

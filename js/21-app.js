@@ -88,6 +88,7 @@ function render() {
   renderTimer = null;
   closeDatePicker();
   updateHistoryListener();
+  updateCalcListener();
   if (view === "login" && (currentUser || !LOGIN_ENABLED)) showRoute();
   // Bộ phận đang mở không còn (ví dụ đã đổi tên): về trang chủ.
   if (view === "department" && !designDepartments().some((item) => item.id === activeDeptId)) showHome();

@@ -67,7 +67,9 @@ function historyFields(before, after, path = "") {
     const newValue = after[key];
     if (historyComparable(oldValue) === historyComparable(newValue)) continue;
     const field = path + key;
-    if (/password|secret|token|^pin$|^reason$|^signatureId$|^employeeCode$|^code$/i.test(key)) {
+    if (key === "electricalCalc") {
+      details.push(...calcHistoryDetails(oldValue || {}, newValue || {}));
+    } else if (/password|secret|token|^pin$|^reason$|^signatureId$|^employeeCode$|^code$/i.test(key)) {
       details.push({ field, hidden: true });
     } else if (Object.hasOwn(LIST_HISTORY_LABELS, key) && (Array.isArray(oldValue) || Array.isArray(newValue))) {
       const previous = new Map((oldValue || []).map((spec) => [spec.id, spec]));
@@ -92,9 +94,9 @@ function historyFields(before, after, path = "") {
    - Trường dùng chung (tên, ngày giao, Số PO...) thuộc bộ phận đã sửa, lưu ở departmentId của thay đổi.
    Bản ghi cũ luôn lưu departmentId của Thiết kế điện cho máy, nên trường dùng chung sửa trước đây nằm ở Thiết kế điện. */
 const MACHINE_HISTORY_FIELDS = {
-  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "electricalShortages", "Hàng thiếu", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated",
-    "testingTasksCreated", "purchasingTasksCreated", "mechanicalDefaultsCreated", "electricalDefaultsCreated", "mechanicalTasksOrdered"],
-  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalShortages", "Hàng thiếu cơ khí", "mechanicalDeptTasksCreated"],
+  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "electricalShortages", "Hàng thiếu", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated", "electricalPurchaseTasksCreated",
+    "testingTasksCreated", "purchasingTasksCreated", "mechanicalDefaultsCreated", "electricalDefaultsCreated", "mechanicalTasksOrdered", "electricalCalc", "electricalHiddenTabs"],
+  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalShortages", "Hàng thiếu cơ khí", "mechanicalDeptTasksCreated", "mechanicalHiddenTabs"],
 };
 // Khóa trong folderLinks của máy. mechanical3d không có ở đây vì hai bộ phận dùng chung.
 const MACHINE_HISTORY_FOLDERS = {
@@ -293,7 +295,7 @@ function normalizeStorageData(raw) {
       ...e,
       accessLevel: e.accessLevel || (e.role && e.role.toLowerCase().includes("quản lý") ? "dept_manager" : "employee")
     })),
-    tasks: (raw.tasks || []).filter((task) => !isUnusedRetiredTask(task)),
+    tasks: (raw.tasks || []).filter((task, index, all) => !isUnusedRetiredTask(task) && !isUnusedOldDuplicate(task, all)),
     leaveRequests: raw.leaveRequests || [],
     machines: raw.machines || [],
     leaveSignatures: raw.leaveSignatures || [],

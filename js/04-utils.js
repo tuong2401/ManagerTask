@@ -63,7 +63,7 @@ function deptMachines(deptId) {
   return machines.filter((m) => m.departmentId === ownerId);
 }
 function deptLeaves(deptId) { return leaveRequests.filter((l) => l.departmentId === deptId); }
-function taskCountFor(empId) { return tasks.filter((t) => isTaskPic(t, empId)).length; }
+function taskCountFor(empId) { return tasks.filter((t) => isTaskPic(t, empId) && !isHiddenTabTask(machineById(t.machineId), t)).length; }
 function isOfficeDept(dept) {
   if (!dept) return false;
   if (dept.hasMachine === false || dept.type === 'office') return true;
@@ -213,6 +213,8 @@ function canUpdateTaskProgress(task) {
 
 function canDeleteTask(task) {
   if (!task) return false;
+  // Nút xóa ở mọi trang đều theo hàm này.
+  if (machineDefaultTask(task)?.hideDelete && isLockedDefaultTask(task)) return false;
   return hasPermission('task:delete', task.departmentId);
 }
 

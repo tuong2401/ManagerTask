@@ -108,7 +108,7 @@ function renderDashboardMachineCounts(machines, tasks, deptId) {
 }
 
 function renderDashboardBlock(dept) {
-  const departmentTasks = deptTasks(dept.id);
+  const departmentTasks = deptUsedTasks(dept.id);
   const machinesInDept = deptMachines(dept.id);
   const icons = { total: "list", doing: "cog", done: "check", closed: "lock", overdue: "alert" };
   return `<div class="dash-grid department-progress-dashboard ${isMechanicalDept(dept.id) ? "mechanical-dashboard" : ""}">

@@ -103,12 +103,16 @@ function machineCountdownTitle({ date, estimated }) {
     : machineText(`Tính tới ngày Tachiai ${fmtDate(date)}`, `Until the Tachiai date ${fmtDate(date)}`);
 }
 
-function renderMachineOverview(machine, items, groupItems, canEdit) {
+function renderMachineOverview(machine, items, tabItems, canEdit) {
+  // Tab đang ẩn là phần không dùng nên không có trong Tổng quan.
+  const isShown = (key) => !isMachineTabHidden(machine, key);
+  const groupItems = (key) => isShown(key) ? tabItems(key) : [];
   const quoting = isQuoteMachine(machine);
   const quoteLabel = machineText(...MACHINE_QUOTE_LABEL);
   const mechanical = isMechanicalDept();
-  const groups = quoting && !mechanical ? Object.keys(MACHINE_QUOTE_GROUPS)
+  const categories = quoting && !mechanical ? Object.keys(MACHINE_QUOTE_GROUPS)
     : machineTaskGroups(machine).filter(key => key !== "meetings" && (key !== "other" || groupItems(key).length));
+  const groups = categories.filter(isShown);
   const tasks = groups.flatMap(groupItems);
   const overall = machineDeliveryProgress(machine, tasks, activeDeptId);
   const start = quoting ? "" : earliestStartDate(tasks);
@@ -186,7 +190,7 @@ function renderMachineOverview(machine, items, groupItems, canEdit) {
       <section>
         <h3>${ic("list")} ${machineText("Tiến độ theo hạng mục","Progress by category")}</h3>
         <div class="table-wrap"><table><thead><tr>${headings.map(label => `<th>${label}</th>`).join("")}</tr></thead>
-          <tbody>${groups.map(group => overviewCategory(group,groupItems(group)) + (group === "purchasing" ? overviewShortage(machine) : "")).join("")}</tbody></table></div>
+          <tbody>${categories.map(group => (isShown(group) ? overviewCategory(group,groupItems(group)) : "") + (group === "purchasing" && isShown(SHORTAGE_LIST_KEY) ? overviewShortage(machine) : "")).join("")}</tbody></table></div>
       </section>
       <aside>
         <section><h3>${ic("grid")} ${machineText("Tổng quan tiến độ","Progress overview")}</h3>

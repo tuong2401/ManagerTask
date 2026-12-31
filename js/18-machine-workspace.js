@@ -23,7 +23,13 @@ const MASTER_LIST_LABEL = ["Master List", "Master List"];
 const SHORTAGE_LIST_LABEL = ["Danh sách hàng thiếu", "Missing parts list"];
 const withShortageTab = (groups) => Object.fromEntries(Object.entries(groups).flatMap(([key, label]) =>
   key === "purchasing" ? [[key, label], ["shortage", SHORTAGE_LIST_LABEL]] : [[key, label]]));
-const MACHINE_DETAIL_TABS = { overview: ["Tổng quan", "Overview"], ...withShortageTab(MACHINE_GROUPS) };
+// Tab Tính toán điện (js/18-machine-electrical.js) chỉ có ở Thiết kế điện, cũng không chứa công việc; tab này nằm ngay trước Setting.
+const ELECTRICAL_CALC_KEY = "electricalCalc";
+const ELECTRICAL_CALC_LABEL = ["Tính toán điện", "Electrical calculation"];
+// Tab Setting (js/18-machine-settings.js) luôn nằm cuối thanh tab ở cả hai bộ phận.
+const MACHINE_SETTINGS_KEY = "settings";
+const MACHINE_SETTINGS_LABEL = ["Setting", "Settings"];
+const MACHINE_DETAIL_TABS = { overview: ["Tổng quan", "Overview"], ...withShortageTab(MACHINE_GROUPS), [ELECTRICAL_CALC_KEY]: ELECTRICAL_CALC_LABEL };
 const MACHINE_TASK_GROUPS = Object.keys(MACHINE_GROUPS);
 // Trang Thiết kế cơ khí: cùng danh sách máy với Thiết kế điện nhưng có bộ tab và công việc có sẵn riêng.
 // Khóa drawingLayout và drawing3d có từ trước khi đổi tên tab; giữ nguyên để công việc đã lưu không bị mất.
@@ -50,8 +56,9 @@ const MACHINE_QUOTE_GROUPS = {
   quoteElectrical: ["Thiết kế điện", "Electrical design"],
   quotation: ["Bảng báo giá", "Quotation"],
 };
-// Giai đoạn báo giá không có tab Spec nên Master List nằm cuối.
-const MACHINE_QUOTE_TABS = { overview: MACHINE_DETAIL_TABS.overview, ...MACHINE_QUOTE_GROUPS, masterList: MASTER_LIST_LABEL };
+// Giai đoạn báo giá không có tab Hàng mua nên Master List có tab riêng.
+const MACHINE_QUOTE_TABS = { overview: MACHINE_DETAIL_TABS.overview, ...MACHINE_QUOTE_GROUPS, masterList: MASTER_LIST_LABEL,
+  [ELECTRICAL_CALC_KEY]: ELECTRICAL_CALC_LABEL };
 const MECHANICAL_DRAWING_SECTIONS = {
   layout: { label: ["Bản vẽ Layout", "Layout drawings"] },
   detail: { label: ["Bản vẽ chi tiết", "Detail drawings"] },
@@ -64,6 +71,15 @@ const MECHANICAL_DRAWING_SECTIONS = {
 // legacyFlag: máy có cờ này đã được tạo công việc đó ở phiên bản trước, nên chỉ đổi tên oldTitle sang title nếu người dùng chưa tự sửa.
 // renameUnused: chỉ đổi tên khi công việc chưa được nhập gì, vì tên mới có nghĩa hẹp hơn tên cũ.
 // folderKey: đường dẫn file quản lý (folderLinks của máy), hiện ở cột "Đường dẫn thư mục".
+// alias: tên có sẵn ở phiên bản trước. Khi mở đơn hàng cũ, công việc còn giữ tên này được đổi sang title, dữ liệu đã nhập giữ nguyên.
+// hideDelete: việc không cho xóa và ẩn luôn nút xóa; công việc có sẵn khác vẫn hiện nút, bấm vào thì báo mục report đang dùng.
+// progressScope: dòng chữ dưới ô tiến độ, ghi rõ tiến độ đó chỉ của bộ phận nào.
+// sharedFolder: đường dẫn cố định ở cột "Đường dẫn thư mục", dùng chung cho mọi máy.
+// Folder kỳ hạn hàng gia công và hàng mua, dùng chung cho hai bộ phận. Đổi vị trí folder thì sửa ở đây.
+const MACHINING_SCHEDULE_FOLDER = "Z:\\THIET_KE\\DUNG_CHUNG\\KY_HAN_HANG_GIA_CONG";
+const PURCHASE_SCHEDULE_FOLDER = "Z:\\THIET_KE\\DUNG_CHUNG\\KY_HAN_HANG_MUA";
+const ELECTRICAL_PROGRESS_SCOPE = ["(Điện only)", "(Electrical only)"];
+const MECHANICAL_PROGRESS_SCOPE = ["(Cơ khí only)", "(Mechanical only)"];
 const MACHINE_DEFAULT_TASKS = [
   { group: "mechanical", key: "layout", title: "Bản vẽ Layout", oldTitle: "Vẽ Layout", legacyFlag: "mechanicalDefaultsCreated" },
   { group: "mechanical", key: "detail", title: "Bản vẽ chi tiết", oldTitle: "Vẽ bản vẽ chi tiết", legacyFlag: "mechanicalDefaultsCreated" },
@@ -74,7 +90,9 @@ const MACHINE_DEFAULT_TASKS = [
   ...[
     { group: "electricalLR", key: "cabinet", title: "Lắp ráp và chế tạo tủ điều khiển", reportRow: 27 },
     { group: "electricalLR", key: "assembly", title: "Đấu nối dây điện thứ cấp", oldTitle: "Lắp ráp điện", renameUnused: true, legacyFlag: "defaultTasksCreated", reportRow: 30 },
-    { group: "purchasing", key: "electrical-parts", title: "Hàng mua điện", oldTitle: "Thiết bị điện mua ngoài", legacyFlag: "purchasingTasksCreated", reportRow: 26, folderKey: "purchaseElectrical" },
+    // Cờ riêng để đơn hàng cũ cũng được đổi tên và thêm Hàng gia công điện.
+    { createdFlag: "electricalPurchaseTasksCreated", group: "purchasing", key: "electrical-machining", title: "Hàng gia công điện (Cơ khí điện)", reportRow: 24, hideDelete: true, sharedFolder: MACHINING_SCHEDULE_FOLDER, progressScope: ELECTRICAL_PROGRESS_SCOPE },
+    { createdFlag: "electricalPurchaseTasksCreated", group: "purchasing", key: "electrical-parts", title: "Hàng mua điện (Cơ khí điện)", alias: "Hàng mua điện", oldTitle: "Thiết bị điện mua ngoài", legacyFlag: "purchasingTasksCreated", reportRow: 26, folderKey: "purchaseElectrical", sharedFolder: PURCHASE_SCHEDULE_FOLDER, progressScope: ELECTRICAL_PROGRESS_SCOPE },
     { group: "testing", key: "io-check", title: "Cấp nguồn và kiểm tra tín hiệu I/O", oldTitle: "Check I/O", legacyFlag: "testingTasksCreated", reportRow: 31 },
     { group: "testing", key: "manual-run", title: "Test máy chạy thủ công (debug)", reportRow: 32 },
     { group: "testing", key: "auto-run", title: "Chạy thử và hiệu chỉnh máy", oldTitle: "Test chạy máy tự động", legacyFlag: "testingTasksCreated", reportRow: 34 },
@@ -85,8 +103,8 @@ const MACHINE_DEFAULT_TASKS = [
 const MECHANICAL_DEPT_DEFAULT_TASKS = [
   { group: "mechanicalLR", key: "assembly", title: "Lắp ráp cơ khí", reportRow: 29 },
   { group: "mechanicalLR", key: "alignment", title: "Căn chỉnh cơ khí", reportRow: 33 },
-  { group: "purchasing", key: "machining", title: "Hàng gia công cơ khí", reportRow: 24, folderKey: "purchaseMachining" },
-  { group: "purchasing", key: "mechanical-parts", title: "Hàng mua cơ khí", reportRow: 25, folderKey: "purchaseMechanical" },
+  { group: "purchasing", key: "machining", title: "Hàng gia công cơ khí", reportRow: 24, hideDelete: true, folderKey: "purchaseMachining", sharedFolder: MACHINING_SCHEDULE_FOLDER, progressScope: MECHANICAL_PROGRESS_SCOPE },
+  { group: "purchasing", key: "mechanical-parts", title: "Hàng mua cơ khí", reportRow: 25, folderKey: "purchaseMechanical", sharedFolder: PURCHASE_SCHEDULE_FOLDER, progressScope: MECHANICAL_PROGRESS_SCOPE },
 ].map((task) => ({ createdFlag: "mechanicalDeptTasksCreated", ...task }));
 // Công việc Thiết kế điện từng được tạo sẵn, nay không tạo nữa. Công việc đã lưu vẫn hiện trong tab và vẫn vào đúng dòng report.
 const MACHINE_OLD_DEFAULT_TASKS = [
@@ -120,8 +138,6 @@ const DRAWING_FOLDER_TYPES = {
   piping: [{ key: "mechanicalPiping", label: MECHANICAL_DEPT_GROUPS.piping }],
   utility: [{ key: "mechanicalUtility", label: MECHANICAL_DEPT_GROUPS.utility }],
 };
-// Folder chứa file quản lý kỳ hạn hàng mua, dùng chung cho mọi máy. Đổi vị trí folder thì sửa ở đây.
-const PURCHASE_SCHEDULE_FOLDER = "Z:\\THIET_KE\\TK_DIEN\\List_Taz_Machine\\0.Quan_Ly_Hang_Mua";
 // Folder chứa Master List của mọi đơn hàng. Đổi vị trí folder thì sửa ở đây.
 const MASTER_LIST_FOLDER = "Z:\\CadRegister\\Tazmo Viet Nam Work\\MASTER LIST";
 
@@ -175,11 +191,12 @@ function isQuoteMachine(machine) {
 }
 
 function machineDetailTabs(machine) {
+  const settings = { [MACHINE_SETTINGS_KEY]: MACHINE_SETTINGS_LABEL };
   if (isMechanicalDept()) {
     // Tab Spec của Thiết kế cơ khí đã bỏ; máy từng nhập spec vẫn có tab này để không mất dữ liệu.
-    return machine.mechanicalSpecs?.length ? { ...MECHANICAL_DEPT_TABS, spec: MACHINE_GROUPS.spec } : MECHANICAL_DEPT_TABS;
+    return { ...MECHANICAL_DEPT_TABS, ...(machine.mechanicalSpecs?.length && { spec: MACHINE_GROUPS.spec }), ...settings };
   }
-  return isQuoteMachine(machine) ? MACHINE_QUOTE_TABS : MACHINE_DETAIL_TABS;
+  return { ...(isQuoteMachine(machine) ? MACHINE_QUOTE_TABS : MACHINE_DETAIL_TABS), ...settings };
 }
 
 function machineTaskGroups(machine) {
@@ -196,7 +213,7 @@ function isMachineStageTask(machine, task) {
 
 function machineGroupLabel(key) {
   const tabs = { ...MACHINE_OLD_GROUPS, ...MECHANICAL_DEPT_TABS, ...MACHINE_DETAIL_TABS, ...MACHINE_QUOTE_GROUPS, masterList: MASTER_LIST_LABEL,
-    ...(isMechanicalDept() && MECHANICAL_DEPT_TABS) };
+    [MACHINE_SETTINGS_KEY]: MACHINE_SETTINGS_LABEL, ...(isMechanicalDept() && MECHANICAL_DEPT_TABS) };
   const labels = Object.hasOwn(tabs, key) ? tabs[key] : null;
   return labels ? machineText(...labels) : machineText("Chưa phân nhóm", "Uncategorized");
 }
@@ -232,7 +249,10 @@ function machineTaskTypeOptions(machine) {
 function updateMachineTaskTypeSelect(machineId) {
   const select = document.getElementById("f-machine-task-type");
   select.disabled = !machineId;
-  select.innerHTML = machineTaskTypeOptions(machineById(machineId));
+  const machine = machineById(machineId);
+  select.innerHTML = machineTaskTypeOptions(machine);
+  // Không thêm công việc vào tab đang ẩn, vì danh sách không hiện công việc đó.
+  if (machine) for (const option of select.options) option.disabled = isMachineTabHidden(machine, option.value.split(":")[0]);
   updateTaskFormPic(select.value);
 }
 
@@ -263,6 +283,19 @@ function isUnusedRetiredTask(task) {
     isUntouchedTask(task);
 }
 
+// Công việc còn mang tên cũ (oldTitle, ví dụ Thiết bị điện mua ngoài) trong khi máy đã có công việc mang tên mới của cùng việc đó.
+function isOldNamedDuplicate(task, all) {
+  const same = (name, title) => Boolean(name) && normalizeMachineSearch(name) === normalizeMachineSearch(title || "");
+  return MACHINE_DEFAULT_TASKS.some((item) => item.alias && item.group === task.machineGroup && same(item.oldTitle, task.title) &&
+    all.some((other) => other !== task && other.machineId === task.machineId && other.departmentId === task.departmentId &&
+      other.machineGroup === item.group && (same(item.title, other.title) || same(item.alias, other.title))));
+}
+
+// Khi tải dữ liệu, bản trùng chưa ai nhập gì được loại ra; bản đã có dữ liệu thì giữ lại để người dùng tự xóa.
+function isUnusedOldDuplicate(task, all) {
+  return isUntouchedTask(task) && isOldNamedDuplicate(task, all);
+}
+
 // Công việc của hai bộ phận nằm chung một danh sách nên id của Thiết kế cơ khí có tiền tố riêng.
 function machineDefaultTaskId(machineId, { group, key }, mechanical) {
   return `${machineId}-${mechanical ? "md-" : ""}${group}-${key}`;
@@ -276,7 +309,7 @@ function machineDefaultTask(task, list) {
   if (!items.length) return null;
   const title = normalizeMachineSearch(task.title || "");
   return items.find((item) => task.id === machineDefaultTaskId(task.machineId, item, mechanical)) ||
-    items.find((item) => [item.title, item.oldTitle].some((name) => name && normalizeMachineSearch(name) === title)) || null;
+    items.find((item) => [item.title, item.alias, item.oldTitle].some((name) => name && normalizeMachineSearch(name) === title)) || null;
 }
 
 // Tab chứa công việc. Công việc lưu trước khi đổi bộ tab được đưa vào tab mới khi hiển thị, dữ liệu đã lưu giữ nguyên.
@@ -309,10 +342,16 @@ function addMachineDefaultTasks(machine, deptId = machine.departmentId) {
   const progress = machineDeliveryProgress(machine, machineTasks, deptId);
   if (isMachineFinished(machine, progress) || (progress.untracked && progress.pastDelivery)) return false;
   for (const item of defaults) {
-    const { group, key, title, oldTitle, renameUnused, legacyFlag } = item;
+    const { group, key, title, alias, oldTitle, renameUnused, legacyFlag } = item;
     const id = machineDefaultTaskId(machine.id, item, mechanical);
-    if (machineTasks.some((task) => task.machineGroup === group &&
-        normalizeMachineSearch(task.title || "") === normalizeMachineSearch(title))) continue;
+    const named = (name) => name ? machineTasks.filter((task) => task.machineGroup === group &&
+      normalizeMachineSearch(task.title || "") === normalizeMachineSearch(name)) : [];
+    if (named(title).length) continue;
+    const renamed = named(alias);
+    if (renamed.length) {
+      (renamed.find((task) => task.id === id) || renamed[0]).title = title;
+      continue;
+    }
     const existing = taskById(id);
     if (existing) {
       if (oldTitle && existing.title === oldTitle && (!renameUnused || isUntouchedTask(existing))) existing.title = title;
@@ -337,7 +376,8 @@ async function selectWorkspaceMachine(id, group = "overview") {
   orderUnlocked = false;
   const addedDefaults = machine && addMachineDefaultTasks(machine, activeDeptId);
   selectedMachineId = id;
-  selectedMachineGroup = id ? group : "";
+  // Đổi sang máy đang ẩn tab này thì về Tổng quan.
+  selectedMachineGroup = !id ? "" : isMachineTabHidden(machine, group) ? "overview" : group;
   editingMachineSpecId = null;
   machineTaskDraft = null;
   editingFolderLink = "";
@@ -433,13 +473,14 @@ const folderLinkError = () => machineText("Đường dẫn cần bắt đầu b�
 
 // Công việc có sẵn có folderKey lưu đường dẫn ở máy (folderLinks), công việc khác lưu ở chính công việc (folderLink).
 function taskFolderLink(task) {
-  const folderKey = machineDefaultTask(task)?.folderKey;
+  const { folderKey, sharedFolder = "" } = machineDefaultTask(task) || {};
   const saved = folderKey ? machineById(task.machineId)?.folderLinks?.[folderKey] : task.folderLink;
+  const path = machineFolderUrl(saved || "");
   return {
-    path: machineFolderUrl(saved || ""),
-    // Hàng mua điện chưa nhập đường dẫn riêng thì mở folder kỳ hạn chung.
-    sharedPath: folderKey === "purchaseElectrical" ? PURCHASE_SCHEDULE_FOLDER : "",
-    canEdit: folderKey ? hasPermission("machine:toggle", activeDeptId) : canEditTask(task),
+    path,
+    sharedPath: sharedFolder,
+    // Đường dẫn cố định không sửa ở từng máy. Máy đã nhập đường dẫn riêng từ trước thì vẫn sửa được; xóa trống là về đường dẫn cố định.
+    canEdit: (path || !sharedFolder) && (folderKey ? hasPermission("machine:toggle", activeDeptId) : canEditTask(task)),
   };
 }
 
@@ -849,7 +890,7 @@ function renderMachineDemoWarning({ warning, days, remaining, estimated }) {
 
 function machineDeliveryProgress(machine, items, deptId = machine.departmentId, now = new Date()) {
   const quoting = isQuoteMachine(machine);
-  items = items.filter((task) => isMachineStageTask(machine, task) && task.machineGroup !== "meetings");
+  items = items.filter((task) => isMachineProgressTask(machine, task) && task.machineGroup !== "meetings");
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const delivery = !quoting && machine.deliveryDate ? new Date(machine.deliveryDate + "T00:00:00") : null;
   // Máy đã lưu trữ được tính là đã xong, không còn cảnh báo trễ kể cả khi còn công việc chưa đóng.
@@ -1547,6 +1588,11 @@ function startMachineDrag(event, id) {
   });
 }
 
+// Phần trong ngoặc của tên việc cố định, ví dụ (Cơ khí điện), xuống dòng cả cụm.
+function keepParenthesesTogether(title) {
+  return title.replace(/\([^()]*\)/g, (text) => text.replaceAll(" ", "\u00a0"));
+}
+
 function renderMachineTaskRows(items, group) {
   const showProgress = group !== "meetings";
   const columns = ["col_task", "col_pic", "excel_col_start", "col_deadline", "col_status"];
@@ -1563,6 +1609,7 @@ function renderMachineTaskRows(items, group) {
     ${items.map((task) => {
     const overdue = isOverdue(task);
     const fixedPic = machineGroupPic(task.machineGroup);
+    const progressScope = machineDefaultTask(task)?.progressScope;
     const disabled = hasPermission("task:edit", task.departmentId) && canEditTask(task) ? "" : "disabled";
     return `<tr class="${overdue ? "machine-task-overdue" : ""}"
       id="machine-task-${escapeAttr(task.id)}" data-task="${escapeAttr(task.id)}"
@@ -1570,7 +1617,7 @@ function renderMachineTaskRows(items, group) {
       onclick="openTaskFromRow(event,this.dataset.task)">
       ${canMove ? `<td class="machine-move-cell" title="${machineText("Kéo để đổi thứ tự", "Drag to reorder")}">${ic("grip")}</td>` : ""}
       <td class="machine-title-cell"><button type="button" class="task-title-btn" data-task="${escapeAttr(task.id)}"
-        onclick="openTaskModal(this.dataset.task)">${escapeHtml(task.title)}</button>
+        onclick="openTaskModal(this.dataset.task)">${escapeHtml(progressScope ? keepParenthesesTogether(task.title) : task.title)}</button>
         ${group === "mechanical" && task.assembly ? `<div class="machine-meta">${machineText("Cụm", "Assembly")}: ${escapeHtml(task.assembly)}</div>` : ""}
       </td>
       <td>${fixedPic ? `<span class="machine-fixed-pic">${escapeHtml(fixedPic)}</span>` : `<select aria-label="${t("col_pic")}" ${disabled}
@@ -1586,7 +1633,8 @@ function renderMachineTaskRows(items, group) {
         ${renderMachineStatusSelect(task, group)}
         ${overdue ? `<span class="machine-meta machine-late">${t("overdue")}</span>` : ""}
       </td>
-      ${showProgress ? `<td class="machine-progress-cell">${renderTaskProgressInput(task)}</td>` : ""}
+      ${showProgress ? `<td class="machine-progress-cell">${renderTaskProgressInput(task)}${
+        progressScope ? `<small class="task-progress-scope">${machineText(...progressScope)}</small>` : ""}</td>` : ""}
       ${showFolder ? `<td class="machine-folder-cell" onclick="event.stopPropagation()">${renderTaskFolderLink(task)}</td>` : ""}
       <td class="machine-notes-cell"><textarea rows="1" aria-label="${t("col_notes")}" placeholder="${t("notes_placeholder")}"
         ${canEditTaskNotes(task) ? "" : "disabled"}
@@ -1920,7 +1968,7 @@ async function deleteWorkspaceMachine(id) {
       if (!existingTaskIds.has(task.id)) tasks.splice(index, 0, task);
     }
     alert(machineText("Chưa lưu được thao tác xóa máy. Vui lòng thử lại.", "Could not save the machine deletion. Try again."));
-  }
+  } else deleteCalc(id);
   render();
 }
 
@@ -2202,6 +2250,8 @@ function renderMachineWorkspace(dept) {
   const currentContent = showOverview ? renderMachineOverview(machine, items, groupItems, canEdit)
     : selectedMachineGroup === "masterList" ? renderMachineMasterList(machine)
     : selectedMachineGroup === SHORTAGE_LIST_KEY ? renderMachineShortage(machine)
+    : selectedMachineGroup === ELECTRICAL_CALC_KEY ? renderMachineElectrical(machine)
+    : selectedMachineGroup === MACHINE_SETTINGS_KEY ? renderMachineSettings(machine, groupItems, canEdit)
     : renderMachineGroup(machine, selectedMachineGroup, groupItems(selectedMachineGroup));
   return `
     <div class="machine-detail-layout">
@@ -2213,9 +2263,9 @@ function renderMachineWorkspace(dept) {
       </select>
     </div>
     <nav class="view-tabs machine-group-tabs ${isQuoteMachine(machine) ? "machine-quote-tabs" : ""}" aria-label="${machineText("Nhóm công việc", "Work categories")}">
-      ${Object.keys(tabs).map((key) => `
-        <button type="button" class="view-tab ${selectedMachineGroup === key ? "active" : ""}" aria-pressed="${selectedMachineGroup === key}" data-group="${key}" onclick="setMachineDetailTab(this.dataset.group)">
-          ${machineGroupLabel(key)}
+      ${machineShownTabs(machine).map((key) => `
+        <button type="button" class="view-tab ${selectedMachineGroup === key ? "active" : ""} ${isMachineTabHidden(machine, key) ? "tab-hidden" : ""}" aria-pressed="${selectedMachineGroup === key}" data-group="${key}" onclick="setMachineDetailTab(this.dataset.group)">
+          ${key === MACHINE_SETTINGS_KEY ? ic("cog") : ""}${machineGroupLabel(key)}${isMachineTabHidden(machine, key) ? ` ${machineText("(đang ẩn)", "(hidden)")}` : ""}
         </button>`).join("")}
     </nav>
     </div>
