@@ -147,7 +147,8 @@ Mọi ô ngày của công việc dùng hàm `dateField` (`js/11-date-field.js`)
 
 Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi bộ phận và ở tab Tổng quan của từng máy. File theo mẫu của khách (dp-02-0013) và luôn gồm tiến độ của cả Thiết kế điện và Thiết kế cơ khí.
 
-- Một máy: tên file là tên đơn hàng. Nhiều máy: `Report_All_YYYYMMDD.xlsx`.
+- Hộp thoại chọn máy gom máy theo **Tên nhóm** của đơn hàng (hàm `groupMachines`): chọn dòng tên nhóm là chọn các máy của nhóm trong mục đang mở (Đang thực hiện, Đã xong, Tất cả), kể cả khi nhóm đang thu gọn. Nhóm thu gọn khi mở hộp thoại và tự sổ xuống khi tìm kiếm. Ô tìm kiếm nhận mã Tazmo, mã Facility và tên nhóm.
+- Chọn một nhóm, hoặc nhiều máy trong cùng một nhóm: `Report_<tên nhóm>_YYYYMMDD.xlsx`. Chọn riêng một máy: tên file là tên đơn hàng. Máy thuộc nhiều nhóm hoặc chưa có nhóm: `Report_All_YYYYMMDD.xlsx`.
 - Mỗi máy hai sheet: `<Số PO>` và `<Số PO>工程表`. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy. Tên trùng được thêm (2), (3).
 - Dòng thiếu ngày bắt đầu, ngày kết thúc, hoặc đã tới hạn mà thiếu % được tô chữ đỏ, và tự về màu đen khi nhập đủ. Hạng mục không áp dụng thì nhập `-` vào ô ngày.
 - Cột 問題点 lấy ô Ghi chú của các công việc trong dòng đó. Dòng có nhiều công việc thì ghi tên công việc trước từng ghi chú. Ghi chú dài được xuống dòng, dòng tự cao thêm và sheet vẫn in trên một trang.
