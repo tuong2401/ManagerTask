@@ -549,11 +549,11 @@ function renderTaskRowControls(task, emps) {
           : `<span class="badge mono" style="color:var(--${st.color});border-color:var(--${st.color})">${st.label}</span>`
       }
     </td>
-    <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.startDate || ""}" onchange="updateField('${task.id}','startDate',this.value)" /></td>
-    <td class="col-date"><input type="date" class="date-edit" ${!isManager ? "disabled" : ""} value="${task.endDate || ""}" onchange="updateField('${task.id}','endDate',this.value)" /></td>
+    <td class="col-date">${dateField({ name: "startDate", value: task.startDate, label: t("col_start"), disabled: !isManager, cls: "date-edit", onchange: `updateField('${task.id}','startDate',this.value)` })}</td>
+    <td class="col-date">${dateField({ name: "endDate", value: task.endDate, label: t("col_end"), disabled: !isManager, cls: "date-edit", onchange: `updateField('${task.id}','endDate',this.value)` })}</td>
     <td class="col-date ${overdue ? "overdue" : ""}">
       <div class="task-deadline">
-        <input type="date" class="date-edit ${overdue ? "overdue" : ""}" ${!isManager ? "disabled" : ""} value="${task.deadline || ""}" onchange="updateField('${task.id}','deadline',this.value)" />
+        ${dateField({ name: "deadline", value: task.deadline, label: t("col_deadline"), disabled: !isManager, cls: `date-edit ${overdue ? "overdue" : ""}`, onchange: `updateField('${task.id}','deadline',this.value)` })}
         ${overdue ? `<span class="deadline-warning" role="img" aria-label="${t("overdue")}" title="${t("overdue")}">⚠</span>` : ""}
       </div>
     </td>
@@ -757,9 +757,9 @@ function renderDeptTasksTab(dept) {
             <div><label class="field-label">${t("form_notes")}</label><textarea id="f-notes" placeholder="${t("form_notes_placeholder")}"></textarea></div>
           </div>
           <div class="task-form-row2">
-            <div><label class="field-label">${t("form_start_date")}</label><input id="f-start" type="date" style="width:100%" /></div>
-            <div><label class="field-label">${t("form_end_date")}</label><input id="f-end" type="date" style="width:100%" /></div>
-            <div><label class="field-label">${t("form_deadline")}</label><input id="f-deadline" type="date" style="width:100%" /></div>
+            <div><label class="field-label">${t("form_start_date")}</label>${dateField({ id: "f-start", name: "startDate", label: t("form_start_date") })}</div>
+            <div><label class="field-label">${t("form_end_date")}</label>${dateField({ id: "f-end", name: "endDate", label: t("form_end_date") })}</div>
+            <div><label class="field-label">${t("form_deadline")}</label>${dateField({ id: "f-deadline", name: "deadline", label: t("form_deadline") })}</div>
             <div></div>
           </div>
           <div class="form-actions" style="max-width:260px">

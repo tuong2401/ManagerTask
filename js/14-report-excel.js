@@ -36,7 +36,9 @@ async function loadReportLibraries() {
   const zip = await JSZip.loadAsync(REPORT_TEMPLATE, { base64: true });
   const names = ["main", "gantt", "drawing", "styles", "theme"];
   const files = await Promise.all(names.map((name) => zip.file(name + ".xml").async("string")));
-  reportTemplate = Object.fromEntries(names.map((name, index) => [name, files[index]]));
+  const template = Object.fromEntries(names.map((name, index) => [name, files[index]]));
+  const { xml, wrapOffset } = addReportWrapStyles(template.styles);
+  reportTemplate = { ...template, styles: xml, wrapOffset };
 }
 
 /* ===================== GHI Ô ===================== */
@@ -66,6 +68,62 @@ function fillReportCells(xml, valueOf) {
   });
 }
 
+/* ---- Cột 問題点 (ô gộp G:J) ----
+   Excel không tự giãn dòng của ô gộp, nên tự ước lượng số dòng chữ rồi đặt chiều cao. */
+const REPORT_NOTE_WIDTH = 38;        // số ký tự nửa góc vừa một dòng của G:J
+const REPORT_NOTE_LINE_HEIGHT = 13.5; // point, cho chữ cỡ 11
+const REPORT_MAX_ROW_HEIGHT = 409;   // giới hạn của Excel
+const reportTextWidth = (text) => [...text].reduce((sum, char) => sum + (/[\u1100-\u11ff\u2e80-\ud7af\uf900-\ufaff\uff00-\uff60\uffe0-\uffe6]/.test(char) ? 2 : 1), 0);
+
+function reportLineCount(text) {
+  return text.split("\n").reduce((total, line) => {
+    let lines = 1;
+    let used = 0;
+    for (const word of line.split(/(?<=\s)/)) {
+      const width = reportTextWidth(word);
+      if (used && used + width > REPORT_NOTE_WIDTH) { lines += 1; used = 0; }
+      used += width;
+      if (used > REPORT_NOTE_WIDTH) { lines += Math.ceil(used / REPORT_NOTE_WIDTH) - 1; used = used % REPORT_NOTE_WIDTH || REPORT_NOTE_WIDTH; }
+    }
+    return total + lines;
+  }, 0);
+}
+
+// Thêm vào styles.xml bản xuống dòng của mọi định dạng ô: định dạng số n có bản xuống dòng là n + wrapOffset.
+function addReportWrapStyles(styles) {
+  let wrapOffset = 0;
+  const xml = styles.replace(/<cellXfs count="\d+">(.*?)<\/cellXfs>/s, (_, list) => {
+    const formats = list.match(/<xf [^>]*?\/>|<xf .*?<\/xf>/gs);
+    wrapOffset = formats.length;
+    const wrapped = formats.map((format) => {
+      const [, attributes, inner = ""] = format.match(/^<xf ([^>]*?)(?:\/>|>(.*)<\/xf>)$/s);
+      const alignment = (inner.match(/<alignment([^>]*?)\/>/)?.[1] || "").replace(/ (?:wrapText|vertical|shrinkToFit)="[^"]*"/g, "");
+      return `<xf ${attributes.replace(/ ?applyAlignment="[^"]*"/, "")} applyAlignment="1"><alignment${alignment} vertical="center" wrapText="1"/>${
+        inner.replace(/<alignment[^>]*?\/>/, "")}</xf>`;
+    });
+    return `<cellXfs count="${formats.length * 2}">${formats.join("")}${wrapped.join("")}</cellXfs>`;
+  });
+  return { xml, wrapOffset };
+}
+
+function fitReportNotes(xml, rows) {
+  let grown = false;
+  for (const [row, { notes }] of Object.entries(rows)) {
+    if (!notes) continue;
+    xml = xml.replace(new RegExp(`(<c r="G${row}" s=")(\\d+)"`), (_, start, style) => `${start}${Number(style) + reportTemplate.wrapOffset}"`);
+    const needed = Math.min(REPORT_MAX_ROW_HEIGHT, reportLineCount(notes) * REPORT_NOTE_LINE_HEIGHT + 2);
+    xml = xml.replace(new RegExp(`<row r="${row}"[^>]*>`), (tag) => {
+      if (Number(tag.match(/ ht="([^"]*)"/)?.[1] || 0) >= needed) return tag;
+      grown = true;
+      return tag.replace(/ (?:ht|customHeight)="[^"]*"/g, "").replace(">", ` ht="${needed}" customHeight="1">`);
+    });
+  }
+  // Dòng cao thêm thì thu nhỏ khi in để sheet vẫn nằm trên một trang.
+  if (!grown) return xml;
+  return xml.replace(/<sheetPr>/, '<sheetPr><pageSetUpPr fitToPage="1"/>').replace(/(<worksheet[^>]*>)(?!<sheetPr)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
+    .replace(/(<pageSetup [^>]*?) scale="\d+"/, '$1 fitToWidth="1" fitToHeight="1"');
+}
+
 /* ===================== HAI SHEET CỦA MỘT MÁY ===================== */
 function reportMainSheet(machine, today) {
   const [year, month, day] = today.split("-");
@@ -81,8 +139,10 @@ function reportMainSheet(machine, today) {
     if (item.end) cells["D" + row] = reportSerial(item.end);
     if (item.symbol) cells["E" + row] = item.symbol;
     if (item.percent !== null) cells["F" + row] = item.percent / 100;
+    if (item.notes) cells["G" + row] = item.notes;
   }
-  return fillReportCells(reportTemplate.main.replace("{{TODAY}}", reportSerial(today)), (column, row) => cells[column + row]);
+  const sheet = fillReportCells(reportTemplate.main.replace("{{TODAY}}", reportSerial(today)), (column, row) => cells[column + row]);
+  return fitReportNotes(sheet, machine.rows);
 }
 
 function reportGanttSheet(machine, today) {

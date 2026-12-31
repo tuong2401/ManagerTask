@@ -1579,9 +1579,8 @@ function renderMachineTaskRows(items, group) {
         ${members.map((member) => `<option value="${escapeAttr(member.id)}" ${member.id === task.assigneeId ? "selected" : ""}>${escapeHtml(member.name)}</option>`).join("")}
       </select>`}</td>
       ${["startDate", "deadline"].map((field) => `<td>
-        <input type="date" name="${field}" value="${escapeAttr(task[field] || "")}" ${disabled}
-          aria-label="${t(field === "startDate" ? "excel_col_start" : "col_deadline")}"
-          onclick="this.showPicker?.()" onchange="updateField(this.closest('tr').dataset.task,this.name,this.value)">
+        ${dateField({ name: field, value: task[field], label: t(field === "startDate" ? "excel_col_start" : "col_deadline"),
+          disabled: Boolean(disabled), onchange: "updateField(this.closest('tr').dataset.task,this.name,this.value)" })}
       </td>`).join("")}
       <td>
         ${renderMachineStatusSelect(task, group)}
@@ -1612,9 +1611,9 @@ function renderMachineTaskDraft(machine, group) {
         <option value="">${t("unassigned")}</option>
         ${people.map((person) => `<option value="${escapeAttr(person.id)}">${escapeHtml(person.name)}</option>`).join("")}
       </select>`}</label>
-      <label>${t("col_start")}<input name="startDate" type="date"></label>
-      <label>${t("col_end")}<input name="endDate" type="date"></label>
-      <label>${t("col_deadline")}<input name="deadline" type="date"></label>
+      <label>${t("col_start")}${dateField({ name: "startDate", label: t("col_start") })}</label>
+      <label>${t("col_end")}${dateField({ name: "endDate", label: t("col_end") })}</label>
+      <label>${t("col_deadline")}${dateField({ name: "deadline", label: t("col_deadline") })}</label>
     </div>
     <label>${t("col_notes")}<textarea name="notes" rows="2"></textarea></label>
     <div class="form-error" role="alert"></div>

@@ -63,9 +63,9 @@ function renderTaskModal() {
                 : `<input value="${escapeAttr(st.label)}" disabled style="color:var(--${st.color});font-weight:600;border-color:var(--${st.color})" />`
             }
           </div>
-          <div class="modal-field"><label class="field-label">${t("form_start_date")}</label><input id="m-start" type="date" ${!isManager ? "disabled" : ""} value="${currentTask.startDate || ""}" /></div>
-          <div class="modal-field"><label class="field-label">${t("form_end_date")}</label><input id="m-end" type="date" ${!isManager ? "disabled" : ""} value="${currentTask.endDate || ""}" /></div>
-          <div class="modal-field"><label class="field-label">${t("form_deadline")}</label><input id="m-deadline" type="date" ${!isManager ? "disabled" : ""} value="${currentTask.deadline || ""}" /></div>
+          <div class="modal-field"><label class="field-label">${t("form_start_date")}</label>${dateField({ id: "m-start", name: "startDate", value: currentTask.startDate, label: t("form_start_date"), disabled: !isManager })}</div>
+          <div class="modal-field"><label class="field-label">${t("form_end_date")}</label>${dateField({ id: "m-end", name: "endDate", value: currentTask.endDate, label: t("form_end_date"), disabled: !isManager })}</div>
+          <div class="modal-field"><label class="field-label">${t("form_deadline")}</label>${dateField({ id: "m-deadline", name: "deadline", value: currentTask.deadline, label: t("form_deadline"), disabled: !isManager })}</div>
           ${currentTask.machineGroup === "mechanical" ? `<div class="modal-field"><label class="field-label" for="m-assembly">${machineText("Cụm", "Assembly")}</label><input id="m-assembly" value="${escapeAttr(currentTask.assembly || "")}" ${!isManager ? "disabled" : ""}></div>` : ""}
           <div class="modal-field"><label class="field-label">Bộ phận</label><input value="${escapeAttr(dept ? dept.name : "")}" disabled /></div>
         </div>

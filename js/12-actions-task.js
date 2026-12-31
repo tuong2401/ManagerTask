@@ -28,6 +28,7 @@ async function addTask() {
   const deadline = document.getElementById("f-deadline").value;
   const notes = document.getElementById("f-notes").value.trim();
   const errEl = document.getElementById("f-error");
+  if (!dateFieldsValid(document.querySelector(".task-form"))) return;
   if (!category || (machineId && !isDeptMachine(machineById(machineId)))) return;
   if (!title || (!assignee && !fixedPic && !category.mechanicalSection)) { if (errEl) errEl.textContent = "Vui lòng nhập tên công việc và chọn người phụ trách."; return; }
   appendTask({ title, assigneeId: assignee, departmentId: activeDeptId, machineId, ...category, priority, startDate, endDate, deadline, notes });
@@ -160,7 +161,8 @@ async function updateField(id, field, value) {
   if (field === "assigneeId" && value && employeeById(value)?.departmentId !== t.departmentId) return;
   if (field === "status") applyTaskStatus(t, value);
   else t[field] = field === "assembly" ? value.trim() : value;
-  if (field === "notes") renderWhenIdle();
+  // Ghi chú và ngày được lưu khi rời ô: vẽ lại sau để không mất ô vừa bấm sang.
+  if (["notes", "startDate", "endDate", "deadline"].includes(field)) renderWhenIdle();
   else render();
   await saveData();
 }
@@ -205,7 +207,7 @@ function openTaskModal(id) { taskModalId = id; render(); }
 function closeTaskModal() { taskModalId = null; render(); }
 async function saveTaskModal(id) {
   const t = tasks.find((x) => x.id === id);
-  if (!t) return;
+  if (!t || !dateFieldsValid(document.querySelector(".modal"))) return;
   const progressEl = document.getElementById("m-progress");
   const progress = progressEl && !progressEl.disabled && canUpdateTaskProgress(t)
     ? parseTaskProgress(progressEl.value) : undefined;

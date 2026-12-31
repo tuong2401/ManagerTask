@@ -15,6 +15,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 │   ├── machine-list.css    ← CSS trang danh sách máy (dạng List và Detail)
 │   ├── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
 │   ├── report.css          ← CSS nút xuất report và hộp thoại chọn máy
+│   ├── date-field.css      ← CSS ô nhập ngày và lịch chọn ngày của công việc
 │   └── transitions.css     ← CSS hiệu ứng chuyển trang, chuyển tab
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
@@ -28,6 +29,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 09-actions-employee.js   Thao tác nhân viên
     ├── 10-actions-leave.js      Thao tác đơn nghỉ phép
     ├── 11-calendar.js           Lịch đi làm
+    ├── 11-date-field.js         Ô nhập ngày/tháng/năm của công việc + lịch chọn ngày
     ├── 12-actions-task.js       Thao tác công việc (CRUD) + modal chi tiết
     ├── 13-actions-machine.js    Thao tác máy
     ├── 14-data-tools.js         Khôi phục dữ liệu mẫu & Xuất Excel
@@ -116,6 +118,8 @@ Bấm tiêu đề cột **Mã quản lý Tazmo**, **Mã quản lý Facility**, *
 
 Ô tìm kiếm ở cột bên trái lọc theo mã Tazmo, mã Facility và Model (hàm `searchTasks`), dùng cùng lúc được với bộ lọc máy và nhân viên.
 
+Mọi ô ngày của công việc dùng hàm `dateField` (`js/11-date-field.js`): hiện và nhập theo ngày/tháng/năm, dữ liệu vẫn lưu dạng `YYYY-MM-DD`. Gõ thiếu năm hoặc thiếu tháng thì lấy ngày gần hôm nay nhất. Trong lịch, dải màu là khoảng từ ngày bắt đầu tới deadline của công việc đó.
+
 # Report tiến độ (Excel)
 
 Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi bộ phận và ở tab Tổng quan của từng máy. File theo mẫu của khách (dp-02-0013) và luôn gồm tiến độ của cả Thiết kế điện và Thiết kế cơ khí.
@@ -123,6 +127,7 @@ Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi 
 - Một máy: tên file là tên đơn hàng. Nhiều máy: `Report_All_YYYYMMDD.xlsx`.
 - Mỗi máy hai sheet: `<Số PO>` và `<Số PO>工程表`. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy. Tên trùng được thêm (2), (3).
 - Dòng thiếu ngày bắt đầu, ngày kết thúc, hoặc đã tới hạn mà thiếu % được tô chữ đỏ, và tự về màu đen khi nhập đủ. Hạng mục không áp dụng thì nhập `-` vào ô ngày.
+- Cột 問題点 lấy ô Ghi chú của các công việc trong dòng đó. Dòng có nhiều công việc thì ghi tên công việc trước từng ghi chú. Ghi chú dài được xuống dòng, dòng tự cao thêm và sheet vẫn in trên một trang.
 - Lịch 工程表 bắt đầu từ tháng có ngày sớm nhất của máy.
 
 Dòng của mẫu ← công việc trên web. Tab có một mục khai báo ở `REPORT_TAB_ROWS` (`js/14-report.js`): mọi công việc trong tab vào cùng dòng. Tab có nhiều mục dùng `reportRow` của công việc có sẵn, nhận theo id nên đổi tên vẫn đúng dòng.
