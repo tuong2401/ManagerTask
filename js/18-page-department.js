@@ -18,6 +18,7 @@ function openTaskSummary(filter) {
   taskSummaryFilter = filter;
   filterId = null;
   taskMachineFilter = "";
+  taskSearchQuery = "";
   setDeptTab("tasks");
   const list = document.getElementById("task-list-scroll");
   if (list) list.scrollTop = 0;
@@ -505,7 +506,7 @@ function renderTaskProgressInput(task) {
 }
 
 // Tạo ô nhập cho mọi dòng cùng lúc rất chậm khi có nhiều công việc (mỗi dòng có 8 ô nhập/danh sách chọn).
-// Mỗi dòng chỉ vẽ trước tên công việc và máy; các cột còn lại được vẽ khi dòng sắp cuộn tới.
+// Mỗi dòng chỉ vẽ trước tên công việc, hai mã quản lý và model; các cột còn lại được vẽ khi dòng sắp cuộn tới.
 // Ô chờ (.task-row-pending) vẫn chứa PIC cố định và ghi chú để tìm bằng Ctrl+F.
 const TASK_ROW_PRELOAD = 1000; // px phía trên và dưới vùng đang xem
 let taskRowHeight = 48;        // chiều cao dòng chưa vẽ đủ, đo lại sau mỗi lần vẽ
@@ -582,6 +583,7 @@ function setupTaskRows() {
   const emps = deptEmployees(activeDeptId);
   const view = list.getBoundingClientRect();
   const visible = rows.filter((row) => {
+    if (row.hidden) return false;
     const { top, bottom } = row.getBoundingClientRect();
     return bottom >= view.top && top <= view.bottom;
   });
@@ -598,6 +600,71 @@ function setupTaskRows() {
   rows.forEach((row) => { if (row.querySelector(".task-row-pending")) taskRowObserver.observe(row); });
 }
 
+function changeTaskSort(key) {
+  taskSort = { key, desc: taskSort.key === key && !taskSort.desc };
+  render();
+  document.getElementById("task-list-scroll").scrollTop = 0;
+  document.querySelector(`.task-sort[data-sort="${key}"]`)?.focus({ preventScroll: true });
+}
+
+// Theo deadline: việc chưa xong có hạn gần nhất ở đầu (việc quá hạn trước tiên), rồi việc chưa có hạn, cuối cùng là việc đã xong.
+// Theo mã hoặc model: việc không có mã luôn nằm cuối; việc cùng mã xếp theo deadline.
+// Hạn là deadline, hoặc ngày kết thúc nếu chưa nhập deadline, giống cách tính quá hạn.
+function sortTasks(list, machinesById) {
+  const priorities = Object.keys(PRIORITY);
+  const rank = (task) => priorities.indexOf(Object.hasOwn(PRIORITY, task.priority) ? task.priority : "medium");
+  const direction = taskSort.desc ? -1 : 1;
+  const dateDirection = taskSort.key === "deadline" ? direction : 1;
+  const byDeadline = (a, b) => {
+    const [dueA, dueB] = [taskDueDate(a) || "", taskDueDate(b) || ""];
+    return isTaskFinished(a) - isTaskFinished(b) || !dueA - !dueB ||
+      dateDirection * dueA.localeCompare(dueB) || rank(a) - rank(b);
+  };
+  const readCode = MACHINE_CODE_SORTS[taskSort.key];
+  if (!readCode) return list.sort(byDeadline);
+  const codes = new Map([...machinesById].map(([id, machine]) => [id, readCode(machine).trim()]));
+  const code = (task) => codes.get(task.machineId) || "";
+  return list.sort((a, b) => !code(a) - !code(b) ||
+    direction * machineCodeCollator.compare(code(a), code(b)) || byDeadline(a, b));
+}
+
+// Mỗi giá trị nằm trên một dòng riêng để từ khóa không khớp lẫn giữa hai giá trị.
+function taskSearchText(machine) {
+  return normalizeMachineSearch([machineFaCode(machine), machineFtCode(machine), machine?.model || ""].join("\n"));
+}
+
+// Chỉ ẩn/hiện dòng, không vẽ lại trang, để gõ tiếng Việt không bị ngắt.
+function searchTasks(input) {
+  taskSearchQuery = input.value;
+  input.defaultValue = input.value; // không tính là chữ chưa lưu, xem isUserBusy
+  const query = normalizeMachineSearch(taskSearchQuery);
+  const list = document.getElementById("task-list-scroll");
+  list.scrollTop = 0;
+  let hasMatch = false;
+  for (const row of list.querySelectorAll(".task-list-row")) {
+    row.hidden = !row.dataset.searchText.includes(query);
+    if (!row.hidden) hasMatch = true;
+  }
+  const empty = list.querySelector(".task-search-empty");
+  if (empty) empty.hidden = hasMatch;
+}
+
+function renderTaskHeader(label, index) {
+  const key = TASK_SORT_COLUMNS[index];
+  const active = key === taskSort.key;
+  return `<th scope="col" ${key && active ? `aria-sort="${taskSort.desc ? "descending" : "ascending"}"` : ""}>${key
+    ? `<button type="button" class="task-sort" data-sort="${key}" onclick="changeTaskSort(this.dataset.sort)"
+        title="${machineText("Bấm để sắp xếp, bấm lại để đảo chiều", "Click to sort, click again to reverse")}">${escapeHtml(label)}</button>`
+    : escapeHtml(label)}${index < colWidths.length - 1 ? `<span class="col-resizer" onmousedown="startColResize(event,${index})"></span>` : ""}</th>`;
+}
+
+function renderTaskMachineCells(machine) {
+  const name = machine ? `title="${escapeAttr(machine.name)}"` : "";
+  return `<td ${name}>${renderMachineCode(machine)}</td>
+    <td ${name}>${escapeHtml(machineFtCode(machine) || "—")}</td>
+    <td ${name}>${escapeHtml(machine?.model || "—")}</td>`;
+}
+
 function renderDeptTasksTab(dept) {
   const emps = deptEmployees(dept.id);
   const allDeptTasks = deptTasks(dept.id);
@@ -605,14 +672,15 @@ function renderDeptTasksTab(dept) {
   const machinesById = new Map(machinesForDept.map((machine) => [machine.id, machine]));
   const machineFilter = taskMachineFilter === "__none__" || machinesById.has(taskMachineFilter)
     ? taskMachineFilter : "";
-  const priorityOrder = new Map(Object.keys(PRIORITY).map((key, index) => [key, index]));
-  const priorityRank = (task) => priorityOrder.get(task.priority) ?? priorityOrder.get("medium");
-  const visibleTasks = allDeptTasks.filter((task) => {
+  const visibleTasks = sortTasks(allDeptTasks.filter((task) => {
     if (!TASK_SUMMARY_FILTERS[taskSummaryFilter].matches(task)) return false;
     if (filterId && !isTaskPic(task, filterId)) return false;
     if (machineFilter === "__none__") return !machinesById.has(task.machineId);
     return !machineFilter || task.machineId === machineFilter;
-  }).sort((a, b) => priorityRank(a) - priorityRank(b));
+  }), machinesById);
+  const searchTexts = new Map(machinesForDept.map((machine) => [machine.id, taskSearchText(machine)]));
+  const searchText = (task) => searchTexts.get(task.machineId) || "";
+  const query = normalizeMachineSearch(taskSearchQuery);
   const filterEmp = filterId ? employeeById(filterId) : null;
   const canCreateTask = hasPermission("task:create");
   const canExportTasks = hasPermission("data:export");
@@ -624,6 +692,9 @@ function renderDeptTasksTab(dept) {
     <div class="layout task-list-layout">
       <div class="panel task-list-filters">
         <div class="task-machine-filter">
+          <label class="field-label" for="task-search">${machineText("Tìm theo mã hoặc Model", "Search by code or model")}</label>
+          <input id="task-search" type="search" autocomplete="off" value="${escapeAttr(taskSearchQuery)}"
+            placeholder="${machineText("Mã Tazmo, Facility, Model", "Tazmo, Facility, model")}" oninput="searchTasks(this)">
           <label class="field-label" for="task-machine-filter">${t("filter_by_machine")}</label>
           <select id="task-machine-filter" onchange="taskMachineFilter=this.value;render()">
             <option value="">${t("filter_all_machines")}</option>
@@ -705,13 +776,7 @@ function renderDeptTasksTab(dept) {
             <colgroup>${colWidths.map((w) => `<col style="width:${w}px">`).join("")}</colgroup>
             <thead>
               <tr>
-                ${getColLabels()
-                  .map(
-                    (label, i) => `
-                  <th>${escapeHtml(label)}${i < getColLabels().length - 1 ? `<span class="col-resizer" onmousedown="startColResize(event,${i})"></span>` : ""}</th>
-                `,
-                  )
-                  .join("")}
+                ${getColLabels().map(renderTaskHeader).join("")}
               </tr>
             </thead>
             <tbody style="--task-row-height:${taskRowHeight}px">
@@ -720,13 +785,16 @@ function renderDeptTasksTab(dept) {
                 const overdue = isOverdue(task);
                 return `
                 <tr class="task-list-row ${overdue ? "task-row-overdue" : ""}" data-task-id="${escapeAttr(task.id)}"
+                  data-search-text="${escapeAttr(searchText(task))}" ${searchText(task).includes(query) ? "" : "hidden"}
                   onclick="openTaskFromRow(event,this.dataset.taskId,openTaskFromList)"
                   style="${rowHeights[task.id] ? "height:" + rowHeights[task.id] + "px" : ""}">
                   <td class="col-title"><button class="task-title-btn" onclick="openTaskFromList('${task.id}')">${escapeHtml(task.title)}</button></td>
-                  <td>${escapeHtml(machinesById.get(task.machineId)?.name || t("filter_no_machine"))}</td>
-                  <td class="task-row-pending" colspan="${colWidths.length - 2}">${escapeHtml(machineGroupPic(task.machineGroup))} ${escapeHtml(task.notes || "")}</td>
+                  ${renderTaskMachineCells(machinesById.get(task.machineId))}
+                  <td class="task-row-pending" colspan="${colWidths.length - 4}">${escapeHtml(machineGroupPic(task.machineGroup))} ${escapeHtml(task.notes || "")}</td>
                 </tr>`;
               }).join("")}
+              ${visibleTasks.length ? `<tr class="task-search-empty" ${visibleTasks.some((task) => searchText(task).includes(query)) ? "hidden" : ""}>
+                <td colspan="${colWidths.length}" class="empty-table" role="status">${machineText("Không có công việc nào khớp với mã hoặc Model này.", "No tasks match this code or model.")}</td></tr>` : ""}
             </tbody>
           </table>
         </div>

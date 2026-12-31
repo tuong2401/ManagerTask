@@ -13,6 +13,8 @@ let deptTab = "dashboard";   // "dashboard" | "employees" | "tasks" | "machines"
 let filterId = null;         // lọc theo nhân viên trong bảng task
 let taskMachineFilter = "";
 let taskSummaryFilter = "total";
+let taskSearchQuery = "";     // tìm theo mã Tazmo, mã Facility, model
+let taskSort = { key: "deadline", desc: false }; // key: một khóa của TASK_SORT_COLUMNS
 let showTaskForm = false;
 let showEmpForm = false;
 let showDeptForm = false;
@@ -28,7 +30,9 @@ let calMonth = new Date(); // tháng đang xem trong lịch đi làm
 function getColLabels() {
   return [
     t("col_task"),
-    t("col_machine"),
+    t("col_tazmo_code"),
+    t("col_facility_code"),
+    t("col_model"),
     t("col_pic"),
     t("col_priority"),
     t("col_status"),
@@ -41,11 +45,13 @@ function getColLabels() {
   ];
 }
 
-const deadlineColIndex = 7;
+// Cột bấm vào tiêu đề để sắp xếp: vị trí cột -> khóa sắp xếp.
+const TASK_SORT_COLUMNS = { 1: "tazmo", 2: "facility", 3: "model", 9: "deadline" };
+const deadlineColIndex = 9;
 const deadlineMinWidth = 154;
-const priorityColIndex = 3;
+const priorityColIndex = 5;
 const priorityMinWidth = 132;
-let colWidths = [220, 150, 150, priorityMinWidth, 150, 105, 105, deadlineMinWidth, 190, 110, 90];
+let colWidths = [220, 124, 124, 110, 150, priorityMinWidth, 180, 105, 105, deadlineMinWidth, 190, 110, 90];
 let rowHeights = {};
 
 function startColResize(e, idx) {

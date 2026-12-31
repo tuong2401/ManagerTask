@@ -110,6 +110,12 @@ Công việc có sẵn là nguồn của file report nên không xóa được: 
 
 Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu ở `electricalShortages` hoặc `mechanicalShortages` của máy; mỗi dòng gồm `id`, `title`, `status` (`missing`, `enough`), `folder`, `notes`. Dữ liệu nhập trước khi có bảng (`electricalShortageStatus`, `mechanicalShortageStatus` và đường dẫn trong `folderLinks`) hiện thành dòng đầu tiên. Tab Tổng quan hiện tỷ lệ mục đã đủ hàng trong Tiến độ theo hạng mục (bảng trống là đã đủ hàng), không tính vào tiến độ tổng thể và không vào report.
 
+# Danh sách công việc
+
+Bấm tiêu đề cột **Mã quản lý Tazmo**, **Mã quản lý Facility**, **Model** hoặc **Deadline** để sắp xếp, bấm lại để đảo chiều (hàm `sortTasks` trong `js/18-page-department.js`). Mặc định xếp theo deadline gần nhất: việc chưa xong có hạn, việc chưa có hạn, rồi việc đã xong. Việc chưa nhập deadline thì tính theo ngày kết thúc. Mỗi lần mở lại trang bộ phận thì về mặc định.
+
+Ô tìm kiếm ở cột bên trái lọc theo mã Tazmo, mã Facility và Model (hàm `searchTasks`), dùng cùng lúc được với bộ lọc máy và nhân viên.
+
 # Report tiến độ (Excel)
 
 Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi bộ phận và ở tab Tổng quan của từng máy. File theo mẫu của khách (dp-02-0013) và luôn gồm tiến độ của cả Thiết kế điện và Thiết kế cơ khí.

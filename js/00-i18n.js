@@ -27,7 +27,9 @@ const TRANSLATIONS = {
     
     // --- Bảng Công việc ---
     "col_task": "Công việc",
-    "col_machine": "Máy",
+    "col_tazmo_code": "Mã quản lý Tazmo",
+    "col_facility_code": "Mã quản lý Facility",
+    "col_model": "Model",
     "filter_by_machine": "Lọc theo máy",
     "filter_all_machines": "Tất cả máy",
     "filter_no_machine": "Chưa gắn máy",
@@ -260,7 +262,9 @@ const TRANSLATIONS = {
     
     // --- Bảng Công việc ---
     "col_task": "Task",
-    "col_machine": "Machine",
+    "col_tazmo_code": "Tazmo management code",
+    "col_facility_code": "Facility management code",
+    "col_model": "Model",
     "filter_by_machine": "Filter by machine",
     "filter_all_machines": "All machines",
     "filter_no_machine": "No machine assigned",

@@ -47,6 +47,7 @@ function viewMachineTasks() {
   filterId = null;
   taskSummaryFilter = "total";
   taskMachineFilter = selectedMachineId;
+  taskSearchQuery = "";
   setDeptTab("tasks");
 }
 
