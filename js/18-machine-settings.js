@@ -23,8 +23,10 @@ function isHiddenTabTask(machine, task) {
 }
 
 // Công việc tính vào tiến độ của máy: đúng giai đoạn và không nằm trong tab đang ẩn.
+// Việc cố định thêm vào đơn đã xong (addedAfterFinish) chỉ tính từ khi có người nhập.
 function isMachineProgressTask(machine, task) {
-  return isMachineStageTask(machine, task) && !isHiddenTabTask(machine, task);
+  return isMachineStageTask(machine, task) && !isHiddenTabTask(machine, task) &&
+    !(task.addedAfterFinish && isUntouchedTask(task));
 }
 
 // Công việc của bộ phận, trừ phần máy không dùng. Dùng cho danh sách công việc và mọi thống kê của bộ phận.

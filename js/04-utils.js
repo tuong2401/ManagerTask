@@ -214,7 +214,7 @@ function canUpdateTaskProgress(task) {
 function canDeleteTask(task) {
   if (!task) return false;
   // Nút xóa ở mọi trang đều theo hàm này.
-  if (machineDefaultTask(task)?.hideDelete && isLockedDefaultTask(task)) return false;
+  if (machineDefaultTask(task)?.fixed && isLockedDefaultTask(task)) return false;
   return hasPermission('task:delete', task.departmentId);
 }
 

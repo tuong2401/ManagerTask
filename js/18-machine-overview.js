@@ -31,15 +31,15 @@ function overviewCategory(group, tasks) {
   </tr>`;
 }
 
-// Danh sách hàng thiếu không có công việc: tiến độ là tỷ lệ mục đã đủ hàng, bảng không có mục nào nghĩa là đã đủ hàng.
+// Danh sách hàng thiếu không có công việc: tiến độ là tỷ lệ mục đã đủ hàng, bảng không có mục nào nghĩa là không thiếu hàng.
 function overviewShortage(machine) {
   const { total, enough, percent, status } = shortageProgress(machineShortages(machine));
   return `<tr data-group="${SHORTAGE_LIST_KEY}" onclick="setMachineDetailTab(this.dataset.group)">
     <td><button type="button">${ic("alert")} ${machineGroupLabel(SHORTAGE_LIST_KEY)}</button></td>
     <td>—</td><td>—</td>
-    <td>${overviewBar(percent)}</td>
-    <td>${enough} / ${total}</td>
-    <td><span class="overview-status ${{ missing: "missing", enough: "done" }[status] || ""}">${machineText(...SHORTAGE_STATUSES[status].label)}</span></td>
+    <td>${total ? overviewBar(percent) : "—"}</td>
+    <td>${total ? `${enough} / ${total}` : "—"}</td>
+    <td><span class="overview-status ${status === "missing" ? "missing" : "done"}">${machineText(...SHORTAGE_STATUSES[status].label)}</span></td>
   </tr>`;
 }
 
