@@ -93,6 +93,7 @@ function historyFieldLabel(field) {
     fromTime: ["Từ giờ", "Start time"], toTime: ["Đến giờ", "End time"],
     folder: ["Thư mục", "Folder"], folderLink: ["Đường dẫn thư mục", "Folder path"], folderLinks: ["Đường dẫn thư mục", "Folder path"],
     purchaseElectrical: ["Hàng mua điện", "Electrical purchases"], purchaseMachining: ["Hàng gia công cơ khí", "Machined parts"], purchaseMechanical: ["Hàng mua cơ khí", "Mechanical purchases"],
+    electricalCalc: ELECTRICAL_CALC_LABEL,
     "Hàng thiếu": ["Hàng thiếu", "Missing parts"], "Hàng thiếu cơ khí": ["Hàng thiếu", "Missing parts"],
     shortageElectrical: SHORTAGE_LIST_LABEL, shortageMechanical: SHORTAGE_LIST_LABEL,
     electricalShortageStatus: ["Trạng thái hàng thiếu (điện)", "Missing parts status (electrical)"], mechanicalShortageStatus: ["Trạng thái hàng thiếu (cơ khí)", "Missing parts status (mechanical)"],
@@ -202,7 +203,8 @@ function openHistoryTarget(row) {
     else {
       const tabs = Object.keys(machineDetailTabs(machineById(id)));
       const folderKey = field.startsWith("folderLinks · ") ? field.split(" · ")[1] : "";
-      const tab = field === "masterListPath" ? tabs.find((key) => ["masterList", "purchasing"].includes(key))
+      const tab = field.startsWith(ELECTRICAL_CALC_KEY) ? tabs.find((key) => key === ELECTRICAL_CALC_KEY)
+        : field === "masterListPath" ? tabs.find((key) => ["masterList", "purchasing"].includes(key))
         : folderKey.startsWith("shortage") || field.endsWith("ShortageStatus") || Object.values(SHORTAGE_HISTORY_LABELS).includes(field.split(" · ")[0]) ? tabs.find((key) => key === SHORTAGE_LIST_KEY)
         : folderKey.startsWith("purchase") ? "purchasing"
         : folderKey && tabs.find((key) => DRAWING_FOLDER_TYPES[key]?.some((type) => type.key === folderKey));

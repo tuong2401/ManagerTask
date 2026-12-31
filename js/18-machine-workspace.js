@@ -23,7 +23,11 @@ const MASTER_LIST_LABEL = ["Master List", "Master List"];
 const SHORTAGE_LIST_LABEL = ["Danh sách hàng thiếu", "Missing parts list"];
 const withShortageTab = (groups) => Object.fromEntries(Object.entries(groups).flatMap(([key, label]) =>
   key === "purchasing" ? [[key, label], ["shortage", SHORTAGE_LIST_LABEL]] : [[key, label]]));
-const MACHINE_DETAIL_TABS = { overview: ["Tổng quan", "Overview"], ...withShortageTab(MACHINE_GROUPS) };
+// Tab Tính toán điện (js/18-machine-electrical.js) chỉ có ở Thiết kế điện, cũng không chứa công việc.
+const ELECTRICAL_CALC_KEY = "electricalCalc";
+const ELECTRICAL_CALC_LABEL = ["Tính toán điện", "Electrical calculation"];
+const MACHINE_DETAIL_TABS = Object.fromEntries(Object.entries({ overview: ["Tổng quan", "Overview"], ...withShortageTab(MACHINE_GROUPS) })
+  .flatMap(([key, label]) => key === "electricalList" ? [[key, label], [ELECTRICAL_CALC_KEY, ELECTRICAL_CALC_LABEL]] : [[key, label]]));
 const MACHINE_TASK_GROUPS = Object.keys(MACHINE_GROUPS);
 // Trang Thiết kế cơ khí: cùng danh sách máy với Thiết kế điện nhưng có bộ tab và công việc có sẵn riêng.
 // Khóa drawingLayout và drawing3d có từ trước khi đổi tên tab; giữ nguyên để công việc đã lưu không bị mất.
@@ -51,7 +55,8 @@ const MACHINE_QUOTE_GROUPS = {
   quotation: ["Bảng báo giá", "Quotation"],
 };
 // Giai đoạn báo giá không có tab Spec nên Master List nằm cuối.
-const MACHINE_QUOTE_TABS = { overview: MACHINE_DETAIL_TABS.overview, ...MACHINE_QUOTE_GROUPS, masterList: MASTER_LIST_LABEL };
+const MACHINE_QUOTE_TABS = { overview: MACHINE_DETAIL_TABS.overview, ...MACHINE_QUOTE_GROUPS, [ELECTRICAL_CALC_KEY]: ELECTRICAL_CALC_LABEL,
+  masterList: MASTER_LIST_LABEL };
 const MECHANICAL_DRAWING_SECTIONS = {
   layout: { label: ["Bản vẽ Layout", "Layout drawings"] },
   detail: { label: ["Bản vẽ chi tiết", "Detail drawings"] },
@@ -1920,7 +1925,7 @@ async function deleteWorkspaceMachine(id) {
       if (!existingTaskIds.has(task.id)) tasks.splice(index, 0, task);
     }
     alert(machineText("Chưa lưu được thao tác xóa máy. Vui lòng thử lại.", "Could not save the machine deletion. Try again."));
-  }
+  } else deleteCalc(id);
   render();
 }
 
@@ -2202,6 +2207,7 @@ function renderMachineWorkspace(dept) {
   const currentContent = showOverview ? renderMachineOverview(machine, items, groupItems, canEdit)
     : selectedMachineGroup === "masterList" ? renderMachineMasterList(machine)
     : selectedMachineGroup === SHORTAGE_LIST_KEY ? renderMachineShortage(machine)
+    : selectedMachineGroup === ELECTRICAL_CALC_KEY ? renderMachineElectrical(machine)
     : renderMachineGroup(machine, selectedMachineGroup, groupItems(selectedMachineGroup));
   return `
     <div class="machine-detail-layout">

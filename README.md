@@ -16,6 +16,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 │   ├── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
 │   ├── report.css          ← CSS nút xuất report và hộp thoại chọn máy
 │   ├── date-field.css      ← CSS ô nhập ngày và lịch chọn ngày của công việc
+│   ├── electrical-calc.css ← CSS tab Tính toán điện của từng máy
 │   └── transitions.css     ← CSS hiệu ứng chuyển trang, chuyển tab
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
@@ -23,6 +24,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 03-state.js              Biến trạng thái toàn cục (state) của app
     ├── 04-utils.js              Hàm tiện ích dùng chung (ngày tháng, escape HTML...)
     ├── 05-storage.js            Đồng bộ Firebase Firestore / chế độ xem thử
+    ├── 05-electrical-storage.js Lưu số liệu tab Tính toán điện
     ├── 06-auth.js               Đăng nhập / đăng xuất
     ├── 07-navigation.js         Điều hướng Trang chủ ↔ Bộ phận
     ├── 08-actions-department.js Thao tác thêm bộ phận
@@ -35,10 +37,13 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 14-data-tools.js         Khôi phục dữ liệu mẫu & Xuất Excel
     ├── 14-report.js            Report tiến độ: ghép công việc vào dòng của mẫu, nút xuất, hộp thoại chọn máy
     ├── 14-report-excel.js      Điền số liệu vào file mẫu của khách (templates/report-template.js)
+    ├── 14-electrical-excel.js  Xuất tab Tính toán điện ra template điện JP-VN
     ├── 15-donut.js              Hàm dựng biểu đồ donut (SVG)
     ├── 15-gears.js             Bánh răng quay ở tiêu đề trang Thiết kế cơ khí
     ├── 16-dashboard.js          Khối Dashboard dùng chung (Tổng quan + Bộ phận)
     ├── 17-page-overview.js      TRANG CHỦ (chọn bộ phận)
+    ├── 17-electrical-calc.js   Công thức của tab Tính toán điện
+    ├── 18-machine-electrical.js Giao diện tab Tính toán điện
     ├── 18-page-department.js    Trang BỘ PHẬN (Dashboard/Nhân viên/Task/Máy)
     ├── 19-modal-task.js         Modal xem/sửa 1 công việc
     ├── 20-page-login.js         Trang ĐĂNG NHẬP
@@ -111,6 +116,14 @@ Bộ tab của từng máy khai báo ở `MACHINE_GROUPS` (Thiết kế điện)
 Công việc có sẵn là nguồn của file report nên không xóa được: nút xóa hiện hộp thoại nêu mục report tương ứng (`isLockedDefaultTask` trong `js/12-actions-task.js`). Công việc mẫu cũ trong `MACHINE_OLD_DEFAULT_TASKS` và công việc tự thêm thì xóa được.
 
 Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu ở `electricalShortages` hoặc `mechanicalShortages` của máy; mỗi dòng gồm `id`, `title`, `status` (`missing`, `enough`), `folder`, `notes`. Dữ liệu nhập trước khi có bảng (`electricalShortageStatus`, `mechanicalShortageStatus` và đường dẫn trong `folderLinks`) hiện thành dòng đầu tiên. Tab Tổng quan hiện tỷ lệ mục đã đủ hàng trong Tiến độ theo hạng mục (bảng trống là đã đủ hàng), không tính vào tiến độ tổng thể và không vào report.
+
+# Tính toán điện
+
+Tab **Tính toán điện** của từng máy chỉ có ở Thiết kế điện, gồm Công suất, Nhiệt trong tủ, Dòng rò và Điện trở đất. Công thức và ngưỡng ở `js/17-electrical-calc.js`, theo template điện JP-VN của công ty. Ô tiêu chí để trống thì dùng giá trị mặc định hiện mờ trong ô (`CALC_DEFAULTS`).
+
+- Số liệu mỗi máy lưu ở document `tcc/elec-<id máy>`, không nằm trong `tcc/data`, và chỉ tải khi mở tab. Nếu Security Rules chỉ cho ghi `tcc/data` thì số liệu lưu tạm ở trường `electricalCalc` của máy, và tự chuyển sang document riêng ở lần sửa đầu tiên sau khi Rules cho phép.
+- Dòng rò chỉ kết luận theo số đo cả máy; số tính từ catalog để tham khảo khi thiết kế. Điện trở đất chỉ đo ở xưởng thì kết luận là Chú ý, vì phải đo lại tại nơi lắp đặt. Thông mạch PE cần nhập giới hạn mΩ thì mới kết luận.
+- **Xuất Excel** điền vào `templates/electrical-template.js` và thêm sheet `計算まとめ_TongHop` cho phần template không có chỗ (kVA, dòng rò từ catalog, thông mạch PE, điện trở cọc đất). Mỗi tủ một sheet nhiệt. Đổi template thì phải kiểm lại vị trí ô trong `js/14-electrical-excel.js`.
 
 # Danh sách công việc
 
