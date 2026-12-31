@@ -42,7 +42,7 @@ function toggleShowCompletedMachines() { showCompletedMachines = !showCompletedM
 async function setMachineArchived(id, archived) {
   const machine = machineById(id);
   if (!isDeptMachine(machine) || !hasPermission("machine:toggle", activeDeptId)) return;
-  const open = tasks.filter((task) => task.machineId === id && isMachineStageTask(machine, task) && !isTaskFinished(task)).length;
+  const open = tasks.filter((task) => task.machineId === id && isMachineProgressTask(machine, task) && !isTaskFinished(task)).length;
   if (archived && open && !confirm(machineText(
     `Máy “${machine.name}” còn ${open} công việc chưa xong (tính cả hai bộ phận). Vẫn chuyển sang danh sách đơn hàng đã xong?`,
     `“${machine.name}” still has ${open} unfinished tasks (both departments). Move it to the finished orders anyway?`,

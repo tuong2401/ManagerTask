@@ -77,6 +77,7 @@ function historyFieldLabel(field) {
     designFixedDate: ["Ngày chốt thiết kế", "Design finalized date"], drawingIssueDate: ["Ngày xuất bản vẽ", "Drawing issue date"],
     machineTestDate: ["Ngày Tachiai", "Tachiai date"], defaultTasksCreated: ["Tạo công việc có sẵn", "Default tasks added"],
     testingTasksCreated: ["Tạo công việc test máy có sẵn", "Default testing tasks added"], purchasingTasksCreated: ["Tạo công việc hàng mua có sẵn", "Default purchasing tasks added"],
+    electricalPurchaseTasksCreated: ["Cập nhật việc hàng mua, gia công điện có sẵn", "Default electrical purchasing tasks updated"],
     reportTasksCreated: ["Tạo công việc có sẵn theo report", "Default report tasks added"], mechanicalDeptTasksCreated: ["Tạo công việc cơ khí có sẵn", "Default mechanical tasks added"],
     mechanicalTasksOrdered: ["Tự sắp xếp công việc bản vẽ cơ khí", "Mechanical tasks ordered manually"],
     quoteDate: ["Ngày thiết kế báo giá", "Quotation design date"], quoteTasksCreated: ["Tạo công việc báo giá có sẵn", "Default quotation tasks added"],
@@ -99,12 +100,15 @@ function historyFieldLabel(field) {
     electricalShortageStatus: ["Trạng thái hàng thiếu (điện)", "Missing parts status (electrical)"], mechanicalShortageStatus: ["Trạng thái hàng thiếu (cơ khí)", "Missing parts status (mechanical)"],
     description: ["Mô tả", "Description"],
   };
+  const [name, tab] = field.split(" · ");
+  if (name.endsWith("HiddenTabs")) return `Tab · ${machineGroupLabel(tab)}`;
   return field.split(" · ").map((key) => Object.hasOwn(labels, key) ? machineText(...labels[key]) : key).join(" · ");
 }
 
 function historyValue(change, detail, side) {
   if (detail.hidden) return machineText("Đã ẩn", "Hidden");
   const value = detail[side];
+  if (change.type === "machines" && detail.field.includes("HiddenTabs · ")) return value ? machineText("Ẩn", "Hidden") : machineText("Hiện", "Shown");
   if (change.type === "machines" && detail.field === "priority") return machinePriorityLabel(value);
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? machineText("Có", "Yes") : machineText("Không", "No");
@@ -203,7 +207,8 @@ function openHistoryTarget(row) {
     else {
       const tabs = Object.keys(machineDetailTabs(machineById(id)));
       const folderKey = field.startsWith("folderLinks · ") ? field.split(" · ")[1] : "";
-      const tab = field.startsWith(ELECTRICAL_CALC_KEY) ? tabs.find((key) => key === ELECTRICAL_CALC_KEY)
+      const tab = field.includes("HiddenTabs") ? MACHINE_SETTINGS_KEY
+        : field.startsWith(ELECTRICAL_CALC_KEY) ? tabs.find((key) => key === ELECTRICAL_CALC_KEY)
         : field === "masterListPath" ? tabs.find((key) => ["masterList", "purchasing"].includes(key))
         : folderKey.startsWith("shortage") || field.endsWith("ShortageStatus") || Object.values(SHORTAGE_HISTORY_LABELS).includes(field.split(" · ")[0]) ? tabs.find((key) => key === SHORTAGE_LIST_KEY)
         : folderKey.startsWith("purchase") ? "purchasing"
@@ -669,7 +674,7 @@ function renderTaskMachineCells(machine) {
 
 function renderDeptTasksTab(dept) {
   const emps = deptEmployees(dept.id);
-  const allDeptTasks = deptTasks(dept.id);
+  const allDeptTasks = deptUsedTasks(dept.id);
   const machinesForDept = deptMachines(dept.id);
   const machinesById = new Map(machinesForDept.map((machine) => [machine.id, machine]));
   const machineFilter = taskMachineFilter === "__none__" || machinesById.has(taskMachineFilter)

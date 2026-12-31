@@ -124,6 +124,13 @@ function fitReportNotes(xml, rows) {
     .replace(/(<pageSetup [^>]*?) scale="\d+"/, '$1 fitToWidth="1" fitToHeight="1"');
 }
 
+// Dòng không dùng được loại khỏi định dạng có điều kiện tô đỏ dòng thiếu ngày của file mẫu.
+function skipReportWarnings(xml, rows) {
+  if (!rows.length) return xml;
+  return xml.replace(/<formula>(OR\(\$C11="".*?)<\/formula>/, (_, formula) =>
+    `<formula>AND(${rows.map((row) => `ROW()&lt;&gt;${row}`).join(",")},${formula})</formula>`);
+}
+
 /* ===================== HAI SHEET CỦA MỘT MÁY ===================== */
 function reportMainSheet(machine, today) {
   const [year, month, day] = today.split("-");
@@ -142,7 +149,7 @@ function reportMainSheet(machine, today) {
     if (item.notes) cells["G" + row] = item.notes;
   }
   const sheet = fillReportCells(reportTemplate.main.replace("{{TODAY}}", reportSerial(today)), (column, row) => cells[column + row]);
-  return fitReportNotes(sheet, machine.rows);
+  return fitReportNotes(skipReportWarnings(sheet, machine.unusedRows), machine.rows);
 }
 
 function reportGanttSheet(machine, today) {
@@ -174,7 +181,7 @@ function reportGanttSheet(machine, today) {
 }
 
 /* ===================== ĐÓNG GÓI FILE XLSX ===================== */
-// machines: [{ name, facility, sheetName, rows }]. Mỗi máy hai sheet: <Số PO> và <Số PO>工程表.
+// machines: [{ name, facility, sheetName, rows, unusedRows }]. Mỗi máy hai sheet: <Số PO> và <Số PO>工程表.
 async function buildReportFile({ machines, today }) {
   const zip = new JSZip();
   const sheets = machines.flatMap((machine) => [machine.sheetName, machine.sheetName + REPORT_GANTT_SUFFIX]);

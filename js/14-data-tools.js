@@ -25,7 +25,7 @@ function exportExcel(deptId = activeDeptId) {
   }
   const dept = departmentById(deptId);
   if (!dept) return;
-  const scopedTasks = deptTasks(dept.id);
+  const scopedTasks = deptUsedTasks(dept.id);
   const taskRows = scopedTasks.map((tItem) => {
     const dept = departmentById(tItem.departmentId);
     const mach = machineById(tItem.machineId);

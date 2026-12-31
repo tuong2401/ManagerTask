@@ -1,0 +1,46 @@
+/* Tab Setting của từng máy (js/18-machine-settings.js). */
+.machine-detail-layout .machine-group-tabs .view-tab .ic { flex-shrink: 0; width: 16px; height: 16px; }
+/* Tab đang ẩn được mở từ nơi khác: viền nét đứt cho biết nút này sẽ mất khi chuyển sang tab khác. */
+.machine-group-tabs .view-tab.tab-hidden { outline: 1px dashed #fff; outline-offset: -4px; }
+
+.department-workspace .machine-card.machine-settings { display: block; padding: 18px; }
+.machine-settings-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.machine-settings-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.machine-settings-head h3 .ic { color: var(--ocean); }
+.machine-settings-head > span { color: #47605f; font-size: 14px; font-variant-numeric: tabular-nums; }
+.department-workspace .machine-settings-head .small-btn { width: auto; min-height: 36px; margin: 0; margin-inline-start: auto; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
+.machine-settings > p { max-width: 78ch; margin: 6px 0 16px; color: #47605f; font-size: 14px; line-height: 1.5; }
+
+.tab-switches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tab-switches li { display: grid; }
+.department-workspace .tab-switch { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 68px; padding: 8px 16px 8px 12px;
+  border: 1px solid #b4d3d1; border-radius: 10px; background: #fff; color: #0d3d3a; text-align: start; }
+.department-workspace .tab-switch:hover:not(:disabled) { border-color: #00796d; background: #f3fbfa; }
+.department-workspace .tab-switch:disabled { opacity: 1; }
+.tab-switch:focus-visible { outline: 3px solid #008575; outline-offset: 2px; }
+.tab-switch-name { display: grid; gap: 2px; min-width: 0; line-height: 1.35; }
+.tab-switch-name b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.tab-switch-name small { color: #47605f; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tab-switch-name em { margin-inline-start: 6px; color: var(--red); font-style: normal; font-weight: 600; }
+.tab-switch-state { color: #00695f; font-size: 13.5px; font-weight: 600; }
+.department-workspace .tab-switch[aria-checked="false"] { border-style: dashed; border-color: #9db1b1; background: #eef3f4; }
+.tab-switch[aria-checked="false"] :is(.tab-switch-name b, .tab-switch-state) { color: #526968; }
+
+/* Công tắc bập bênh như trên tủ điện: nửa trên I là bật, nửa dưới O là tắt; nửa đang nhấn lõm xuống. */
+.tab-switch-rocker { display: grid; grid-template-rows: 1fr 1fr; width: 30px; height: 48px; padding: 3px; border-radius: 6px; background: #16302f; }
+.tab-switch-rocker i { display: grid; place-items: center; background: #41605e; }
+.tab-switch-rocker i:first-child { border-radius: 4px 4px 0 0; }
+.tab-switch-rocker i:last-child { border-radius: 0 0 4px 4px; }
+.tab-switch-rocker i::before { content: ""; box-sizing: border-box; background: #fff; }
+.tab-switch-rocker i:first-child::before { width: 2px; height: 10px; }
+.tab-switch-rocker i:last-child::before { width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: none; }
+.tab-switch[aria-checked="true"] i:first-child { background: #00917b; box-shadow: inset 0 3px 4px #00332c99; }
+.tab-switch[aria-checked="true"] i:last-child { box-shadow: inset 0 -2px 0 #6f8d8b; }
+.tab-switch[aria-checked="false"] i:last-child { background: #2a4341; box-shadow: inset 0 -3px 4px #0009; }
+.tab-switch[aria-checked="false"] i:first-child { box-shadow: inset 0 2px 0 #6f8d8b; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab-switch.flipped .tab-switch-rocker { animation: tab-switch-press .2s ease-out; }
+  .tab-switch.flipped[aria-checked="false"] .tab-switch-rocker { --tilt: 26deg; }
+  @keyframes tab-switch-press { from { transform: perspective(90px) rotateX(var(--tilt, -26deg)); } }
+}

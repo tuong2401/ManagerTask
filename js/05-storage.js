@@ -94,9 +94,9 @@ function historyFields(before, after, path = "") {
    - Trường dùng chung (tên, ngày giao, Số PO...) thuộc bộ phận đã sửa, lưu ở departmentId của thay đổi.
    Bản ghi cũ luôn lưu departmentId của Thiết kế điện cho máy, nên trường dùng chung sửa trước đây nằm ở Thiết kế điện. */
 const MACHINE_HISTORY_FIELDS = {
-  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "electricalShortages", "Hàng thiếu", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated",
-    "testingTasksCreated", "purchasingTasksCreated", "mechanicalDefaultsCreated", "electricalDefaultsCreated", "mechanicalTasksOrdered", "electricalCalc"],
-  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalShortages", "Hàng thiếu cơ khí", "mechanicalDeptTasksCreated"],
+  electrical: ["specs", "Spec", "spec", "specTitle", "electricalShortageStatus", "electricalShortages", "Hàng thiếu", "defaultTasksCreated", "quoteTasksCreated", "reportTasksCreated", "electricalPurchaseTasksCreated",
+    "testingTasksCreated", "purchasingTasksCreated", "mechanicalDefaultsCreated", "electricalDefaultsCreated", "mechanicalTasksOrdered", "electricalCalc", "electricalHiddenTabs"],
+  mechanical: ["mechanicalSpecs", "Spec cơ khí", "mechanicalShortageStatus", "mechanicalShortages", "Hàng thiếu cơ khí", "mechanicalDeptTasksCreated", "mechanicalHiddenTabs"],
 };
 // Khóa trong folderLinks của máy. mechanical3d không có ở đây vì hai bộ phận dùng chung.
 const MACHINE_HISTORY_FOLDERS = {

@@ -70,7 +70,7 @@ function renderHomeArt({ image, video, overlay = "" }) {
 }
 
 function renderHomeCard({ key, dept, title, icon, ...art }) {
-  const items = deptTasks(dept.id);
+  const items = deptUsedTasks(dept.id);
   const finished = items.filter(isTaskFinished).length;
   const rate = items.length ? Math.round(finished * 100 / items.length) : 0;
   return `<button type="button" class="home-card ${key}" data-dept="${escapeAttr(dept.id)}" onclick="openDepartment(this.dataset.dept)">
@@ -110,7 +110,7 @@ function openHomeTasks(deptId, filter) {
 
 function renderHomeNotifications() {
   const rows = homeDepartments().flatMap(({ dept, short }) => {
-    const items = deptTasks(dept.id);
+    const items = deptUsedTasks(dept.id);
     return [
       ["overdue", items.filter(isOverdue).length, machineText("công việc quá hạn", "overdue tasks")],
       ["dueToday", items.filter(isTaskDueToday).length, machineText("công việc đến hạn hôm nay", "tasks due today")],

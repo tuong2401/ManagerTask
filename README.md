@@ -17,6 +17,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 │   ├── report.css          ← CSS nút xuất report và hộp thoại chọn máy
 │   ├── date-field.css      ← CSS ô nhập ngày và lịch chọn ngày của công việc
 │   ├── electrical-calc.css ← CSS tab Tính toán điện của từng máy
+│   ├── machine-settings.css ← CSS tab Setting của từng máy
 │   └── transitions.css     ← CSS hiệu ứng chuyển trang, chuyển tab
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
@@ -44,6 +45,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 17-page-overview.js      TRANG CHỦ (chọn bộ phận)
     ├── 17-electrical-calc.js   Công thức của tab Tính toán điện
     ├── 18-machine-electrical.js Giao diện tab Tính toán điện
+    ├── 18-machine-settings.js  Tab Setting: ẩn hoặc hiện tab của từng máy
     ├── 18-page-department.js    Trang BỘ PHẬN (Dashboard/Nhân viên/Task/Máy)
     ├── 19-modal-task.js         Modal xem/sửa 1 công việc
     ├── 20-page-login.js         Trang ĐĂNG NHẬP
@@ -97,7 +99,9 @@ Với đường dẫn tới file, script chỉ mở thẳng các loại trong `$
 
 Chữ **Master List** mở File Explorer ở `MASTER_LIST_FOLDER` (khai báo trong `js/18-machine-workspace.js`) với từ khóa là mã Facility, ví dụ `*FT-48447`. Link này dùng giao thức `search-ms:` có sẵn của Windows nên không cần `Grant-Folder-Access.bat`. Máy chưa có mã Facility thì mở folder chung. Máy có nhập đường dẫn riêng ở phần **Master List** trong tab Hàng mua (trường `masterListPath`, dùng chung cho hai bộ phận) thì mở đường dẫn đó.
 
-Trong tab Hàng mua, cột **Đường dẫn thư mục** lưu đường dẫn của từng công việc: công việc có sẵn lưu ở `folderLinks` của máy, công việc khác lưu ở `folderLink` của công việc. Hàng mua điện chưa nhập thì mở folder kỳ hạn chung `PURCHASE_SCHEDULE_FOLDER`.
+Trong tab Hàng mua, cột **Đường dẫn thư mục** lưu đường dẫn của từng công việc: công việc có sẵn lưu ở `folderLinks` của máy, công việc khác lưu ở `folderLink` của công việc. Bốn việc cố định của hai bộ phận dùng đường dẫn cố định (`sharedFolder`): hàng gia công mở `MACHINING_SCHEDULE_FOLDER`, hàng mua mở `PURCHASE_SCHEDULE_FOLDER`. Đường dẫn cố định không sửa ở từng máy; máy đã nhập đường dẫn riêng từ trước thì vẫn dùng đường dẫn đó, xóa trống là về đường dẫn cố định.
+
+Đơn hàng mới có sẵn hai việc cố định trong tab Hàng mua của mỗi bộ phận. Thiết kế cơ khí: **Hàng gia công cơ khí**, **Hàng mua cơ khí**. Thiết kế điện: **Hàng gia công điện (Cơ khí điện)**, **Hàng mua điện (Cơ khí điện)**. Dòng chữ dưới ô tiến độ khai báo ở `progressScope`. Đơn hàng cũ của Thiết kế điện được đổi tên **Hàng mua điện** (`alias`) và thêm Hàng gia công điện khi mở đơn hàng lần đầu (cờ `electricalPurchaseTasksCreated`); đơn hàng đã hoàn thành giữ nguyên.
 
 # Hai bộ phận thiết kế
 
@@ -113,9 +117,15 @@ Mã quản lý Tazmo (`FA#…`) lưu ở trường `po`, mã quản lý Facility
 
 Bộ tab của từng máy khai báo ở `MACHINE_GROUPS` (Thiết kế điện) và `MECHANICAL_DEPT_GROUPS` (Thiết kế cơ khí) trong `js/18-machine-workspace.js`; công việc có sẵn ở `MACHINE_DEFAULT_TASKS` và `MECHANICAL_DEPT_DEFAULT_TASKS`, được thêm khi tạo máy hoặc khi mở máy lần đầu ở bộ phận đó. Công việc lưu trước khi đổi bộ tab giữ nguyên dữ liệu, `machineTaskTab` đưa vào tab mới khi hiển thị: LR Cơ khí của Thiết kế điện vào tab Lắp ráp điện, List điện cũ vào tab List điện, nhóm không còn tab vào Công việc khác. Thiết kế cơ khí chỉ hiện tab Spec khi máy đã có spec cơ khí.
 
-Công việc có sẵn là nguồn của file report nên không xóa được: nút xóa hiện hộp thoại nêu mục report tương ứng (`isLockedDefaultTask` trong `js/12-actions-task.js`). Công việc mẫu cũ trong `MACHINE_OLD_DEFAULT_TASKS` và công việc tự thêm thì xóa được.
+Công việc có sẵn là nguồn của file report nên không xóa được: nút xóa hiện hộp thoại nêu mục report tương ứng (`isLockedDefaultTask` trong `js/12-actions-task.js`). Hàng gia công cơ khí và Hàng gia công điện (`hideDelete`) thì ẩn luôn nút xóa. Công việc mẫu cũ trong `MACHINE_OLD_DEFAULT_TASKS` và công việc tự thêm thì xóa được.
 
 Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu ở `electricalShortages` hoặc `mechanicalShortages` của máy; mỗi dòng gồm `id`, `title`, `status` (`missing`, `enough`), `folder`, `notes`. Dữ liệu nhập trước khi có bảng (`electricalShortageStatus`, `mechanicalShortageStatus` và đường dẫn trong `folderLinks`) hiện thành dòng đầu tiên. Tab Tổng quan hiện tỷ lệ mục đã đủ hàng trong Tiến độ theo hạng mục (bảng trống là đã đủ hàng), không tính vào tiến độ tổng thể và không vào report.
+
+# Ẩn hoặc hiện tab của máy
+
+Tab **Setting** ở cuối thanh tab của từng máy bật hoặc tắt từng tab. Tab **Tổng quan** và **Setting** luôn hiện. Cài đặt lưu riêng cho từng máy và từng bộ phận, ở trường `electricalHiddenTabs` hoặc `mechanicalHiddenTabs` của máy, dạng `{ khóa tab: true }` với các tab đang ẩn, nên mọi người thấy như nhau và thay đổi có trong Lịch sử thay đổi.
+
+Tab ẩn là phần máy không dùng: dữ liệu giữ nguyên nhưng công việc trong đó không tính vào tiến độ, số việc trễ và cảnh báo của máy (hàm `isMachineProgressTask`), và không có trong Tổng quan. Danh sách công việc, Dashboard, Trang chủ, số việc của từng nhân viên và file Excel công việc cũng bỏ qua (hàm `deptUsedTasks`). Trong report, dòng của tab ẩn để trống và không tô đỏ, trừ khi dòng đó còn tab khác đang hiện hoặc có ngày của máy (hàm `reportUnusedRows`). Dòng lịch sử và ô tìm kiếm ở Trang chủ vẫn mở được tab đang ẩn; nút tab hiện tạm với chữ "(đang ẩn)" cho tới khi chuyển sang tab khác.
 
 # Tính toán điện
 
@@ -152,15 +162,16 @@ Dòng của mẫu ← công việc trên web. Tab có một mục khai báo ở 
 | 図面検討会 | Tab Họp & trao đổi của cả hai bộ phận (% là tỉ lệ cuộc họp đã hoàn thành) |
 | 電気回路図面, 盤装図, 電気購入部品ﾘｽﾄ | Điện: tab Bản vẽ điện, Bản vẽ cơ khí (box điện), List điện |
 | 電気ｿﾌﾄ図面 | Điện: Tài liệu thiết kế phần mềm điều khiển |
-| 機械加工部品, 機械購入品 | Cơ khí: Hàng gia công cơ khí, Hàng mua cơ khí |
-| 電気購入品 | Điện: Hàng mua điện |
+| 機械加工部品 | Cơ khí: Hàng gia công cơ khí. Điện: Hàng gia công điện (Cơ khí điện). % là trung bình của hai bộ phận |
+| 機械購入品 | Cơ khí: Hàng mua cơ khí |
+| 電気購入品 | Điện: Hàng mua điện (Cơ khí điện) |
 | 操作盤組込・製作, 2次側配線 | Điện: Lắp ráp và chế tạo tủ điều khiển, Đấu nối dây điện thứ cấp |
 | 機械組立, メカ調整 | Cơ khí: Lắp ráp cơ khí, Căn chỉnh cơ khí |
 | 通電、I/Oチェック, 手動デバッグ, 試運転調整, 立会検査 | Điện: bốn công việc có sẵn của tab Test máy (Tachiai chưa nhập ngày thì lấy ngày Tachiai của máy) |
 | 出荷・輸送 | Ngày giao hàng của máy |
 | 完成図書 | Tab Hồ sơ xuất máy của cả hai bộ phận |
 
-Các dòng khác để trống và tô đỏ để nhập tay. Công việc tự thêm trong tab có nhiều mục, và tab Công việc khác không vào report. Công việc mẫu cũ của Thiết kế điện (`MACHINE_OLD_DEFAULT_TASKS`) vẫn vào đúng dòng, và được bỏ qua khi chưa ai nhập gì mà dòng đó có công việc khác.
+Các dòng khác để trống và tô đỏ để nhập tay, riêng dòng của tab đang ẩn thì để trống và không tô đỏ. Công việc tự thêm trong tab có nhiều mục, và tab Công việc khác không vào report. Công việc mẫu cũ của Thiết kế điện (`MACHINE_OLD_DEFAULT_TASKS`) vẫn vào đúng dòng, và được bỏ qua khi chưa ai nhập gì mà dòng đó có công việc khác.
 
 `templates/report-template.js` chứa file mẫu đã bỏ số liệu cũ. `js/vendor/` chứa JSZip 3.10.1 (giấy phép MIT), chỉ được nạp khi xuất report lần đầu.
 
