@@ -15,6 +15,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
 │   ├── machine-list.css    ← CSS trang danh sách máy (dạng List và Detail)
 │   ├── mechanical.css      ← CSS riêng của trang Thiết kế cơ khí
 │   ├── report.css          ← CSS nút xuất report và hộp thoại chọn máy
+│   ├── date-field.css      ← CSS ô nhập ngày và lịch chọn ngày của công việc
 │   └── transitions.css     ← CSS hiệu ứng chuyển trang, chuyển tab
 └── js/
     ├── 01-config.js            Cấu hình Firebase + bộ icon SVG
@@ -28,6 +29,7 @@ double-click (file://) vẫn chạy bình thường, không cần server.
     ├── 09-actions-employee.js   Thao tác nhân viên
     ├── 10-actions-leave.js      Thao tác đơn nghỉ phép
     ├── 11-calendar.js           Lịch đi làm
+    ├── 11-date-field.js         Ô nhập ngày/tháng/năm của công việc + lịch chọn ngày
     ├── 12-actions-task.js       Thao tác công việc (CRUD) + modal chi tiết
     ├── 13-actions-machine.js    Thao tác máy
     ├── 14-data-tools.js         Khôi phục dữ liệu mẫu & Xuất Excel
@@ -115,6 +117,8 @@ Tab **Danh sách hàng thiếu** của mỗi bộ phận là một bảng, lưu 
 Bấm tiêu đề cột **Mã quản lý Tazmo**, **Mã quản lý Facility**, **Model** hoặc **Deadline** để sắp xếp, bấm lại để đảo chiều (hàm `sortTasks` trong `js/18-page-department.js`). Mặc định xếp theo deadline gần nhất: việc chưa xong có hạn, việc chưa có hạn, rồi việc đã xong. Việc chưa nhập deadline thì tính theo ngày kết thúc. Mỗi lần mở lại trang bộ phận thì về mặc định.
 
 Ô tìm kiếm ở cột bên trái lọc theo mã Tazmo, mã Facility và Model (hàm `searchTasks`), dùng cùng lúc được với bộ lọc máy và nhân viên.
+
+Mọi ô ngày của công việc dùng hàm `dateField` (`js/11-date-field.js`): hiện và nhập theo ngày/tháng/năm, dữ liệu vẫn lưu dạng `YYYY-MM-DD`. Gõ thiếu năm hoặc thiếu tháng thì lấy ngày gần hôm nay nhất. Trong lịch, dải màu là khoảng từ ngày bắt đầu tới deadline của công việc đó.
 
 # Report tiến độ (Excel)
 

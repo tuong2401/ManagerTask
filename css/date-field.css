@@ -1,0 +1,70 @@
+/* Ô nhập ngày/tháng/năm của công việc và lịch chọn ngày; xem js/11-date-field.js. */
+.date-field { position: relative; display: block; min-width: 0; }
+.date-field .date-text {
+  width: 100%;
+  padding-right: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.date-field::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  background: var(--text-dim);
+  -webkit-mask: var(--date-icon) center / contain no-repeat;
+  mask: var(--date-icon) center / contain no-repeat;
+  --date-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.date-field:has(.date-text:disabled)::after { display: none; }
+.date-field:focus-within::after { background: #006c61; }
+.date-field .date-text[aria-invalid] { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+.machine-task-rows .date-field { min-width: 126px; }
+.task-deadline .date-field { flex: 1; }
+.date-field .date-edit { padding: 4px 22px 4px 4px; }
+.date-field:has(.date-edit)::after { right: 4px; }
+
+.date-picker {
+  position: fixed;
+  z-index: 60;
+  inset: auto;
+  width: 292px;
+  margin: 0;
+  padding: 0 0 10px;
+  overflow: hidden;
+  color: #102935;
+  background: #fff;
+  border: 1px solid #8fb5b3;
+  border-radius: 12px;
+  box-shadow: 0 14px 34px #0c2b3a38;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* Đọc lại ngày đang gõ kèm thứ, để biết ngay có đúng ngày mình muốn không. */
+.date-status { margin: 0; padding: 10px 14px; background: #edf4f5; color: #3d5863; font-size: 12.5px; line-height: 1.4; }
+.date-status.ready { background: #006c61; color: #fff; font-size: 15px; font-weight: 600; }
+.date-status.wrong { background: var(--red-soft); color: var(--red); font-weight: 600; }
+
+.date-month { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 4px; }
+.date-month strong::first-letter { text-transform: uppercase; }
+.date-month button { width: 34px; height: 32px; padding: 0; border-color: transparent; font-size: 20px; line-height: 1; }
+
+.date-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; padding: 0 10px; }
+.date-dow { padding: 4px 0; text-align: center; color: #3d5863; font-size: 12px; font-weight: 600; }
+.date-day { height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
+.date-grid .sun { color: var(--red); }
+.date-day.outside { opacity: .42; }
+.date-day.in-range { background: #d4f1ec; border-radius: 0; }
+.date-day.range-start { border-radius: 8px 0 0 8px; }
+.date-day.range-end { border-radius: 0 8px 8px 0; }
+.date-day.range-start.range-end, .date-day:not(.in-range) { border-radius: 8px; }
+.date-day.today { font-weight: 700; box-shadow: inset 0 0 0 1.5px #006c61; }
+.date-day:hover { background: #b5e3db; }
+.date-grid .date-day.selected { background: #006c61; color: #fff; font-weight: 700; opacity: 1; }
+
+.date-quick { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px 0; }
+.date-quick button { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.date-quick button[data-date=""] { border-color: transparent; color: var(--red); }

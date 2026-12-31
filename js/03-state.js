@@ -51,7 +51,7 @@ const deadlineColIndex = 9;
 const deadlineMinWidth = 154;
 const priorityColIndex = 5;
 const priorityMinWidth = 132;
-let colWidths = [220, 124, 124, 110, 150, priorityMinWidth, 180, 105, 105, deadlineMinWidth, 190, 110, 90];
+let colWidths = [220, 124, 124, 110, 150, priorityMinWidth, 180, 132, 132, deadlineMinWidth, 190, 110, 90];
 let rowHeights = {};
 
 function startColResize(e, idx) {

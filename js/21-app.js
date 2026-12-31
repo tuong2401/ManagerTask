@@ -42,7 +42,7 @@ function hasUncommittedInput(control) {
 function isUserBusy() {
   const app = document.getElementById("app");
   const active = document.activeElement;
-  if (pointerPressed || document.body.classList.contains("reorder-active")) return true;
+  if (datePicker || pointerPressed || document.body.classList.contains("reorder-active")) return true;
   if (app.contains(active) && active.matches("input, textarea, select") && hasUncommittedInput(active)) return true;
   // Danh sách chọn hoặc lịch đang mở (trình duyệt cũ không hỗ trợ :open thì bỏ qua).
   if (CSS.supports("selector(:open)") && app.querySelector("select:open, input:open")) return true;
@@ -86,6 +86,7 @@ function render() {
   if (!loaded) return;
   clearTimeout(renderTimer);
   renderTimer = null;
+  closeDatePicker();
   updateHistoryListener();
   if (view === "login" && (currentUser || !LOGIN_ENABLED)) showRoute();
   // Bộ phận đang mở không còn (ví dụ đã đổi tên): về trang chủ.

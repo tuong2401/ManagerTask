@@ -277,7 +277,7 @@
     border: 1px solid transparent; background: transparent; padding: 4px 6px; font-size: 12px; width: 100%;
     border-radius: 4px; color: var(--text); font-family: inherit;
   }
-  input.date-edit { font-family: 'IBM Plex Mono', monospace; min-width: 108px; }
+  input.date-edit { font-family: 'IBM Plex Mono', monospace; min-width: 0; }
   input.date-edit.overdue { color: var(--red); font-weight: 600; }
   .task-deadline { display: flex; align-items: center; gap: 6px; }
   .task-deadline input.date-edit { flex: 1; min-width: 0; }
@@ -711,8 +711,7 @@
   line-height: 1.4;
 }
 
-.machine-task-rows select,
-.machine-task-rows input[type="date"] {
+.machine-task-rows select {
   min-width: 145px;
   width: 100%;
   box-sizing: border-box;
