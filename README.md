@@ -101,7 +101,7 @@ Chữ **Master List** mở File Explorer ở `MASTER_LIST_FOLDER` (khai báo tro
 
 Trong tab Hàng mua, cột **Đường dẫn thư mục** lưu đường dẫn của từng công việc: công việc có sẵn lưu ở `folderLinks` của máy, công việc khác lưu ở `folderLink` của công việc. Bốn việc cố định của hai bộ phận dùng đường dẫn cố định (`sharedFolder`): hàng gia công mở `MACHINING_SCHEDULE_FOLDER`, hàng mua mở `PURCHASE_SCHEDULE_FOLDER`. Đường dẫn cố định không sửa ở từng máy; máy đã nhập đường dẫn riêng từ trước thì vẫn dùng đường dẫn đó, xóa trống là về đường dẫn cố định.
 
-Đơn hàng mới có sẵn hai việc cố định trong tab Hàng mua của mỗi bộ phận. Thiết kế cơ khí: **Hàng gia công cơ khí**, **Hàng mua cơ khí**. Thiết kế điện: **Hàng gia công điện (Cơ khí điện)**, **Hàng mua điện (Cơ khí điện)**. Dòng chữ dưới ô tiến độ khai báo ở `progressScope`. Đơn hàng cũ của Thiết kế điện được đổi tên **Hàng mua điện** (`alias`) và thêm Hàng gia công điện khi mở đơn hàng lần đầu (cờ `electricalPurchaseTasksCreated`); đơn hàng đã hoàn thành giữ nguyên.
+Đơn hàng mới có sẵn hai việc cố định trong tab Hàng mua của mỗi bộ phận. Thiết kế cơ khí: **Hàng gia công cơ khí**, **Hàng mua cơ khí**. Thiết kế điện: **Hàng gia công điện (Cơ khí điện)**, **Hàng mua điện (Cơ khí điện)**. Dòng chữ dưới ô tiến độ khai báo ở `progressScope`. Đơn hàng cũ của Thiết kế điện được đổi tên **Hàng mua điện** (`alias`) và thêm Hàng gia công điện khi mở đơn hàng lần đầu (cờ `electricalPurchaseTasksCreated`); đơn hàng đã hoàn thành giữ nguyên. Đơn hàng có cả Hàng mua điện và **Thiết bị điện mua ngoài** (tên cũ của cùng một việc) thì bản tên cũ chưa nhập gì được loại ra khi tải dữ liệu, bản đã có dữ liệu thì giữ lại và xóa được.
 
 # Hai bộ phận thiết kế
 

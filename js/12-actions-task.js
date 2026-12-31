@@ -40,10 +40,10 @@ async function addTask() {
 // và bản trùng của cùng một công việc có sẵn thì xóa được.
 function isLockedDefaultTask(task) {
   const item = machineDefaultTask(task);
-  if (!item || MACHINE_OLD_DEFAULT_TASKS.includes(item)) return false;
+  if (!item || MACHINE_OLD_DEFAULT_TASKS.includes(item) || isOldNamedDuplicate(task, tasks)) return false;
   return task.id === machineDefaultTaskId(task.machineId, item, isMechanicalDept(task.departmentId)) ||
     !tasks.some((other) => other !== task && other.machineId === task.machineId &&
-      other.departmentId === task.departmentId && machineDefaultTask(other) === item);
+      other.departmentId === task.departmentId && machineDefaultTask(other) === item && !isOldNamedDuplicate(other, tasks));
 }
 
 function showTaskLockedDialog(task, row) {

@@ -295,7 +295,7 @@ function normalizeStorageData(raw) {
       ...e,
       accessLevel: e.accessLevel || (e.role && e.role.toLowerCase().includes("quản lý") ? "dept_manager" : "employee")
     })),
-    tasks: (raw.tasks || []).filter((task) => !isUnusedRetiredTask(task)),
+    tasks: (raw.tasks || []).filter((task, index, all) => !isUnusedRetiredTask(task) && !isUnusedOldDuplicate(task, all)),
     leaveRequests: raw.leaveRequests || [],
     machines: raw.machines || [],
     leaveSignatures: raw.leaveSignatures || [],

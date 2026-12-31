@@ -283,6 +283,19 @@ function isUnusedRetiredTask(task) {
     isUntouchedTask(task);
 }
 
+// Công việc còn mang tên cũ (oldTitle, ví dụ Thiết bị điện mua ngoài) trong khi máy đã có công việc mang tên mới của cùng việc đó.
+function isOldNamedDuplicate(task, all) {
+  const same = (name, title) => Boolean(name) && normalizeMachineSearch(name) === normalizeMachineSearch(title || "");
+  return MACHINE_DEFAULT_TASKS.some((item) => item.alias && item.group === task.machineGroup && same(item.oldTitle, task.title) &&
+    all.some((other) => other !== task && other.machineId === task.machineId && other.departmentId === task.departmentId &&
+      other.machineGroup === item.group && (same(item.title, other.title) || same(item.alias, other.title))));
+}
+
+// Khi tải dữ liệu, bản trùng chưa ai nhập gì được loại ra; bản đã có dữ liệu thì giữ lại để người dùng tự xóa.
+function isUnusedOldDuplicate(task, all) {
+  return isUntouchedTask(task) && isOldNamedDuplicate(task, all);
+}
+
 // Công việc của hai bộ phận nằm chung một danh sách nên id của Thiết kế cơ khí có tiền tố riêng.
 function machineDefaultTaskId(machineId, { group, key }, mechanical) {
   return `${machineId}-${mechanical ? "md-" : ""}${group}-${key}`;
