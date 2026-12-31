@@ -72,7 +72,8 @@ const MECHANICAL_DRAWING_SECTIONS = {
 // renameUnused: chỉ đổi tên khi công việc chưa được nhập gì, vì tên mới có nghĩa hẹp hơn tên cũ.
 // folderKey: đường dẫn file quản lý (folderLinks của máy), hiện ở cột "Đường dẫn thư mục".
 // alias: tên có sẵn ở phiên bản trước. Khi mở đơn hàng cũ, công việc còn giữ tên này được đổi sang title, dữ liệu đã nhập giữ nguyên.
-// hideDelete: việc không cho xóa và ẩn luôn nút xóa; công việc có sẵn khác vẫn hiện nút, bấm vào thì báo mục report đang dùng.
+// fixed: việc cố định, đơn hàng nào cũng phải có. Mở đơn hàng mà thiếu thì thêm lại, kể cả đơn đã xong hoặc việc từng bị xóa.
+// Việc cố định không xóa được và ẩn luôn nút xóa; công việc có sẵn khác vẫn hiện nút, bấm vào thì báo mục report đang dùng.
 // progressScope: dòng chữ dưới ô tiến độ, ghi rõ tiến độ đó chỉ của bộ phận nào.
 // sharedFolder: đường dẫn cố định ở cột "Đường dẫn thư mục", dùng chung cho mọi máy.
 // Folder kỳ hạn hàng gia công và hàng mua, dùng chung cho hai bộ phận. Đổi vị trí folder thì sửa ở đây.
@@ -91,8 +92,8 @@ const MACHINE_DEFAULT_TASKS = [
     { group: "electricalLR", key: "cabinet", title: "Lắp ráp và chế tạo tủ điều khiển", reportRow: 27 },
     { group: "electricalLR", key: "assembly", title: "Đấu nối dây điện thứ cấp", oldTitle: "Lắp ráp điện", renameUnused: true, legacyFlag: "defaultTasksCreated", reportRow: 30 },
     // Cờ riêng để đơn hàng cũ cũng được đổi tên và thêm Hàng gia công điện.
-    { createdFlag: "electricalPurchaseTasksCreated", group: "purchasing", key: "electrical-machining", title: "Hàng gia công điện (Cơ khí điện)", reportRow: 24, hideDelete: true, sharedFolder: MACHINING_SCHEDULE_FOLDER, progressScope: ELECTRICAL_PROGRESS_SCOPE },
-    { createdFlag: "electricalPurchaseTasksCreated", group: "purchasing", key: "electrical-parts", title: "Hàng mua điện (Cơ khí điện)", alias: "Hàng mua điện", oldTitle: "Thiết bị điện mua ngoài", legacyFlag: "purchasingTasksCreated", reportRow: 26, folderKey: "purchaseElectrical", sharedFolder: PURCHASE_SCHEDULE_FOLDER, progressScope: ELECTRICAL_PROGRESS_SCOPE },
+    { createdFlag: "electricalPurchaseTasksCreated", group: "purchasing", key: "electrical-machining", title: "Hàng gia công điện (Cơ khí điện)", reportRow: 24, sharedFolder: MACHINING_SCHEDULE_FOLDER, fixed: true, progressScope: ELECTRICAL_PROGRESS_SCOPE },
+    { createdFlag: "electricalPurchaseTasksCreated", group: "purchasing", key: "electrical-parts", title: "Hàng mua điện (Cơ khí điện)", alias: "Hàng mua điện", oldTitle: "Thiết bị điện mua ngoài", legacyFlag: "purchasingTasksCreated", reportRow: 26, folderKey: "purchaseElectrical", sharedFolder: PURCHASE_SCHEDULE_FOLDER, fixed: true, progressScope: ELECTRICAL_PROGRESS_SCOPE },
     { group: "testing", key: "io-check", title: "Cấp nguồn và kiểm tra tín hiệu I/O", oldTitle: "Check I/O", legacyFlag: "testingTasksCreated", reportRow: 31 },
     { group: "testing", key: "manual-run", title: "Test máy chạy thủ công (debug)", reportRow: 32 },
     { group: "testing", key: "auto-run", title: "Chạy thử và hiệu chỉnh máy", oldTitle: "Test chạy máy tự động", legacyFlag: "testingTasksCreated", reportRow: 34 },
@@ -103,8 +104,8 @@ const MACHINE_DEFAULT_TASKS = [
 const MECHANICAL_DEPT_DEFAULT_TASKS = [
   { group: "mechanicalLR", key: "assembly", title: "Lắp ráp cơ khí", reportRow: 29 },
   { group: "mechanicalLR", key: "alignment", title: "Căn chỉnh cơ khí", reportRow: 33 },
-  { group: "purchasing", key: "machining", title: "Hàng gia công cơ khí", reportRow: 24, hideDelete: true, folderKey: "purchaseMachining", sharedFolder: MACHINING_SCHEDULE_FOLDER, progressScope: MECHANICAL_PROGRESS_SCOPE },
-  { group: "purchasing", key: "mechanical-parts", title: "Hàng mua cơ khí", reportRow: 25, folderKey: "purchaseMechanical", sharedFolder: PURCHASE_SCHEDULE_FOLDER, progressScope: MECHANICAL_PROGRESS_SCOPE },
+  { group: "purchasing", key: "machining", title: "Hàng gia công cơ khí", reportRow: 24, folderKey: "purchaseMachining", sharedFolder: MACHINING_SCHEDULE_FOLDER, fixed: true, progressScope: MECHANICAL_PROGRESS_SCOPE },
+  { group: "purchasing", key: "mechanical-parts", title: "Hàng mua cơ khí", reportRow: 25, folderKey: "purchaseMechanical", sharedFolder: PURCHASE_SCHEDULE_FOLDER, fixed: true, progressScope: MECHANICAL_PROGRESS_SCOPE },
 ].map((task) => ({ createdFlag: "mechanicalDeptTasksCreated", ...task }));
 // Công việc Thiết kế điện từng được tạo sẵn, nay không tạo nữa. Công việc đã lưu vẫn hiện trong tab và vẫn vào đúng dòng report.
 const MACHINE_OLD_DEFAULT_TASKS = [
@@ -331,18 +332,20 @@ function addMachineDefaultTasks(machine, deptId = machine.departmentId) {
   const mechanical = isMechanicalDept(deptId);
   const quoting = isQuoteMachine(machine);
   if (mechanical && quoting) return false;
-  const defaults = (mechanical ? MECHANICAL_DEPT_DEFAULT_TASKS : quoting ? MACHINE_QUOTE_DEFAULT_TASKS : MACHINE_DEFAULT_TASKS)
+  const items = (mechanical ? MECHANICAL_DEPT_DEFAULT_TASKS : quoting ? MACHINE_QUOTE_DEFAULT_TASKS : MACHINE_DEFAULT_TASKS)
     .map((task) => ({ createdFlag: quoting ? "quoteTasksCreated" : "defaultTasksCreated", ...task }))
-    .filter((task) => !machine[task.createdFlag]);
-  if (!defaults.length ||
+    .filter((task) => task.fixed || !machine[task.createdFlag]);
+  if (!items.length ||
       !hasPermission("task:create", orderDeptId())) return false;
   const machineTasks = deptTasks(deptId).filter((task) => task.machineId === machine.id);
-  // Máy đã hoàn thành giữ nguyên, để không bị chuyển lại thành chưa xong. Máy đã qua ngày giao mà Thiết kế cơ khí
-  // chưa từng nhập công việc cũng giữ nguyên, để không bị chuyển thành trễ.
+  // Máy đã hoàn thành chỉ thêm việc cố định, và việc đó chưa tính vào tiến độ (addedAfterFinish) để máy không bị chuyển lại
+  // thành chưa xong. Máy đã qua ngày giao mà Thiết kế cơ khí chưa từng nhập công việc cũng vậy, để không bị chuyển thành trễ.
   const progress = machineDeliveryProgress(machine, machineTasks, deptId);
-  if (isMachineFinished(machine, progress) || (progress.untracked && progress.pastDelivery)) return false;
+  const settled = isMachineFinished(machine, progress) || (progress.untracked && progress.pastDelivery);
+  const defaults = settled ? items.filter((task) => task.fixed) : items;
+  let changed = false;
   for (const item of defaults) {
-    const { group, key, title, alias, oldTitle, renameUnused, legacyFlag } = item;
+    const { group, key, title, alias, oldTitle, renameUnused, legacyFlag, fixed } = item;
     const id = machineDefaultTaskId(machine.id, item, mechanical);
     const named = (name) => name ? machineTasks.filter((task) => task.machineGroup === group &&
       normalizeMachineSearch(task.title || "") === normalizeMachineSearch(name)) : [];
@@ -350,23 +353,33 @@ function addMachineDefaultTasks(machine, deptId = machine.departmentId) {
     const renamed = named(alias);
     if (renamed.length) {
       (renamed.find((task) => task.id === id) || renamed[0]).title = title;
+      changed = true;
       continue;
     }
     const existing = taskById(id);
     if (existing) {
-      if (oldTitle && existing.title === oldTitle && (!renameUnused || isUntouchedTask(existing))) existing.title = title;
+      if (oldTitle && existing.title === oldTitle && (!renameUnused || isUntouchedTask(existing))) {
+        existing.title = title;
+        changed = true;
+      }
       continue;
     }
-    // Đã từng được tạo nhưng không còn: người dùng đã xóa, không tạo lại.
-    if (legacyFlag && machine[legacyFlag]) continue;
+    // Đã từng được tạo nhưng không còn: người dùng đã xóa, không tạo lại, trừ việc cố định.
+    if (!fixed && legacyFlag && machine[legacyFlag]) continue;
     appendTask({
       id, title, departmentId: deptId, machineId: machine.id, machineGroup: group,
       mechanicalSection: group === "mechanical" ? key : "", assembly: "", assigneeId: "",
-      startDate: "", endDate: "", deadline: "", notes: "",
+      startDate: "", endDate: "", deadline: "", notes: "", ...(settled && { addedAfterFinish: true }),
     });
+    changed = true;
   }
-  for (const { createdFlag } of defaults) machine[createdFlag] = true;
-  return true;
+  if (settled) return changed;
+  for (const { createdFlag } of defaults) {
+    if (machine[createdFlag]) continue;
+    machine[createdFlag] = true;
+    changed = true;
+  }
+  return changed;
 }
 
 async function selectWorkspaceMachine(id, group = "overview") {
