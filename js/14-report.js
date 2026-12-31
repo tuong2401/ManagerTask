@@ -176,15 +176,17 @@ function reportMachineSummary(machine, departments) {
 }
 
 /* ===================== XUẤT FILE ===================== */
-// Một máy: tên dự án. Nhiều máy: Report_All_<ngày>, mỗi máy hai sheet.
-function reportFileName({ machines, today }) {
-  if (machines.length > 1) return `Report_All_${today.replaceAll("-", "")}.xlsx`;
-  const name = reportText(machines[0].name).replace(/[<>:"/\\|?*\n\t]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 150).replace(/[. ]+$/, "");
-  return (name || machines[0].sheetName) + ".xlsx";
+// Xuất theo nhóm: Report_<tên nhóm>_<ngày>. Một máy: tên dự án. Còn lại: Report_All_<ngày>. Mỗi máy hai sheet.
+function reportFileName({ machines, today }, groupName) {
+  const clean = (value) => reportText(value).replace(/[<>:"/\\|?*\n\t]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 150).replace(/[. ]+$/, "");
+  const date = today.replaceAll("-", "");
+  if (groupName) return `Report_${clean(groupName)}_${date}.xlsx`;
+  if (machines.length > 1) return `Report_All_${date}.xlsx`;
+  return (clean(machines[0].name) || machines[0].sheetName) + ".xlsx";
 }
 
 // Trả về true khi đã tạo file.
-async function exportReport(list, button) {
+async function exportReport(list, button, groupName = "") {
   if (reportBusy || !list.length) return false;
   if (!hasPermission("data:export")) { alert(t("err_perm_export")); return false; }
   reportBusy = true;
@@ -197,7 +199,7 @@ async function exportReport(list, button) {
     const blob = await buildReportFile(report);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = reportFileName(report);
+    link.download = reportFileName(report, groupName);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     return true;
@@ -241,8 +243,17 @@ function openReportDialog(deptId = "") {
   if (!hasPermission("data:export")) { alert(t("err_perm_export")); return; }
   const all = deptMachines(electricalDepartment().id);
   // Trang bộ phận giữ thứ tự đang sắp xếp ở danh sách máy; Trang chủ xếp theo mã Tazmo.
-  const list = deptId ? sortMachines(all, machineListProgress(departmentById(deptId), all)) : all.sort((a, b) => Number(!machineFaCode(a)) - Number(!machineFaCode(b)) ||
+  const sorted = deptId ? sortMachines(all, machineListProgress(departmentById(deptId), all)) : all.sort((a, b) => Number(!machineFaCode(a)) - Number(!machineFaCode(b)) ||
     machineCodeCollator.compare(machineFaCode(a), machineFaCode(b)) || machineCodeCollator.compare(a.name || "", b.name || ""));
+  // Máy cùng tên nhóm nằm liền nhau dưới dòng tên nhóm, máy chưa có nhóm nằm cuối. Chưa máy nào có tên nhóm thì không có dòng nhóm.
+  const groups = groupMachines(sorted).sort((a, b) => Number(!a.key) - Number(!b.key));
+  const grouped = groups.some((group) => group.key);
+  const groupName = (group) => group.name || machineText("Chưa có nhóm", "Ungrouped");
+  // Các nhóm thu gọn khi mở hộp thoại để thấy hết tên nhóm. Khi đang tìm thì nhóm luôn sổ xuống.
+  const openGroups = new Set();
+  // Nhóm được chọn bằng ô của dòng nhóm: file mang tên nhóm kể cả khi nhóm chỉ có một máy.
+  const pickedGroups = new Set();
+  const list = groups.flatMap((group) => group.items);
   const departments = reportDepartments(deptId);
   const initialScope = deptId ? machineListTab : "active";
   const summaries = new Map(list.map((machine) => [machine.id, reportMachineSummary(machine, departments)]));
@@ -262,24 +273,27 @@ function openReportDialog(deptId = "") {
     </header>
     <div class="report-filters">
       <label class="report-search">${ic("search")}<input type="search" autocomplete="off" autofocus
-        placeholder="${machineText("Tìm mã Tazmo hoặc mã Facility", "Search Tazmo or Facility code")}"
-        aria-label="${machineText("Tìm mã Tazmo hoặc mã Facility", "Search Tazmo or Facility code")}"></label>
+        placeholder="${machineText("Tìm mã Tazmo, mã Facility hoặc tên nhóm", "Search Tazmo code, Facility code or group")}"
+        aria-label="${machineText("Tìm mã Tazmo, mã Facility hoặc tên nhóm", "Search Tazmo code, Facility code or group")}"></label>
       <div class="report-scopes" role="group" aria-label="${machineText("Phạm vi", "Scope")}">
         ${Object.entries(REPORT_SCOPES).map(([key, label]) => `<button type="button" data-scope="${key}" aria-pressed="${key === initialScope}">${machineText(...label)} <b>${count(key)}</b></button>`).join("")}
       </div>
     </div>
     <label class="report-all"><input type="checkbox"><span></span></label>
     <div class="report-machines">
-      ${list.map((machine) => {
-        const { status, percent } = summaries.get(machine.id);
-        return `<label class="report-machine" data-machine="${escapeAttr(machine.id)}">
-          <input type="checkbox" value="${escapeAttr(machine.id)}">
-          <span class="report-code">${escapeHtml(machineFaCode(machine) || machineText("Chưa có mã", "No code"))}<small>${escapeHtml(machineFtCode(machine) || "—")}</small></span>
-          <span class="report-name">${escapeHtml(machine.name || "—")}<small>${escapeHtml([machine.poNumber ? "PO: " + machine.poNumber : machineText("Chưa có Số PO", "No PO number"), machine.customer].filter(Boolean).join(", "))}</small></span>
-          <span class="report-status" style="color:#${status.color}">${status.label}</span>
-          <span class="report-percent"><progress max="100" value="${percent}" aria-label="${machineText("Tiến độ", "Progress")}"></progress>${percent}%</span>
-        </label>`;
-      }).join("")}
+      ${groups.map((group, index) => `<section>
+        ${grouped ? `<div class="report-group" data-group="${index}"><input type="checkbox" aria-label="${machineText("Chọn nhóm", "Select group")} ${escapeAttr(groupName(group))}"><button type="button"><strong>${escapeHtml(groupName(group))}</strong><span></span></button></div>` : ""}
+        ${group.items.map((machine) => {
+          const { status, percent } = summaries.get(machine.id);
+          return `<label class="report-machine" data-machine="${escapeAttr(machine.id)}">
+            <input type="checkbox" value="${escapeAttr(machine.id)}">
+            <span class="report-code">${escapeHtml(machineFaCode(machine) || machineText("Chưa có mã", "No code"))}<small>${escapeHtml(machineFtCode(machine) || "—")}</small></span>
+            <span class="report-name">${escapeHtml(machine.name || "—")}<small>${escapeHtml([machine.poNumber ? "PO: " + machine.poNumber : machineText("Chưa có Số PO", "No PO number"), machine.customer].filter(Boolean).join(", "))}</small></span>
+            <span class="report-status" style="color:#${status.color}">${status.label}</span>
+            <span class="report-percent"><progress max="100" value="${percent}" aria-label="${machineText("Tiến độ", "Progress")}"></progress>${percent}%</span>
+          </label>`;
+        }).join("")}
+      </section>`).join("")}
       <p class="report-empty" role="status" hidden></p>
     </div>
     <footer>
@@ -294,37 +308,65 @@ function openReportDialog(deptId = "") {
   const submit = dialog.querySelector(".report-submit");
   const empty = dialog.querySelector(".report-empty");
   const rows = [...dialog.querySelectorAll(".report-machine")];
+  const groupRows = [...dialog.querySelectorAll(".report-group")];
   let scope = initialScope;
   let shown = [];
+  const shownInGroup = (row) => groups[row.dataset.group].items.map((machine) => machine.id).filter((id) => shown.includes(id));
+  const setCheckbox = (input, ids) => {
+    const chosen = ids.filter((id) => selected.has(id)).length;
+    input.checked = ids.length > 0 && chosen === ids.length;
+    input.indeterminate = chosen > 0 && chosen < ids.length;
+  };
+  const toggleAll = (input, ids) => {
+    for (const id of ids) input.checked ? selected.add(id) : selected.delete(id);
+    update();
+  };
   const update = () => {
     const query = normalizeMachineSearch(search.value);
     shown = [];
     list.forEach((machine, index) => {
-      const codes = normalizeMachineSearch(machineFaCode(machine) + "\n" + machineFtCode(machine));
+      const codes = normalizeMachineSearch([machineFaCode(machine), machineFtCode(machine), machine.groupName || ""].join("\n"));
       const visible = inScope(machine, scope) && codes.includes(query);
-      rows[index].hidden = !visible;
+      rows[index].hidden = !visible || (grouped && !query && !openGroups.has(groups.find((group) => group.items.includes(machine))));
       rows[index].querySelector("input").checked = selected.has(machine.id);
       if (visible) shown.push(machine.id);
     });
-    const chosen = shown.filter((id) => selected.has(id)).length;
-    selectAll.checked = shown.length > 0 && chosen === shown.length;
-    selectAll.indeterminate = chosen > 0 && chosen < shown.length;
+    for (const row of groupRows) {
+      const ids = shownInGroup(row);
+      row.hidden = !ids.length;
+      setCheckbox(row.querySelector("input"), ids);
+      const chosen = ids.filter((id) => selected.has(id)).length;
+      row.querySelector("button").setAttribute("aria-expanded", Boolean(query) || openGroups.has(groups[row.dataset.group]));
+      row.querySelector("span").textContent = machineText(`${ids.length} máy`, `${ids.length} machine${ids.length > 1 ? "s" : ""}`) +
+        (chosen ? machineText(`, đã chọn ${chosen}`, `, ${chosen} selected`) : "");
+    }
+    setCheckbox(selectAll, shown);
     selectAll.disabled = !shown.length;
     selectAll.nextElementSibling.textContent = query
       ? machineText(`Chọn ${shown.length} máy tìm thấy`, `Select ${shown.length} matching machines`)
       : machineText(`Chọn tất cả ${shown.length} máy`, `Select all ${shown.length} machines`);
     empty.hidden = shown.length > 0;
-    empty.textContent = query ? machineText("Không có máy nào khớp mã này. Thử tab “Tất cả” hoặc mã khác.", "No machine matches this code. Try “All” or another code.")
+    empty.textContent = query ? machineText("Không có máy nào khớp mã hoặc tên nhóm này. Thử tab “Tất cả” hoặc từ khác.", "No machine matches this code or group. Try “All” or another search.")
       : machineText("Chưa có máy trong mục này.", "There are no machines here yet.");
     submit.disabled = !selected.size;
     submit.innerHTML = `${ic("download")} ${selected.size ? machineText(`Xuất report ${selected.size} máy`, `Export report of ${selected.size} machine${selected.size > 1 ? "s" : ""}`)
       : machineText("Chọn máy để xuất report", "Select machines to export")}`;
   };
   search.oninput = update;
-  selectAll.onchange = () => {
-    for (const id of shown) selectAll.checked ? selected.add(id) : selected.delete(id);
-    update();
-  };
+  selectAll.onchange = () => toggleAll(selectAll, shown);
+  for (const row of groupRows) {
+    row.querySelector("input").onchange = ({ target }) => {
+      const group = groups[row.dataset.group];
+      target.checked ? pickedGroups.add(group) : pickedGroups.delete(group);
+      toggleAll(target, shownInGroup(row));
+    };
+    row.querySelector("button").onclick = () => {
+      if (normalizeMachineSearch(search.value)) return;
+      const group = groups[row.dataset.group];
+      if (!openGroups.delete(group)) openGroups.add(group);
+      update();
+    };
+  }
   for (const row of rows) row.querySelector("input").onchange = ({ target }) => {
     target.checked ? selected.add(target.value) : selected.delete(target.value);
     update();
@@ -339,7 +381,10 @@ function openReportDialog(deptId = "") {
     event.preventDefault();
     // Máy có thể vừa bị người khác xóa trong lúc hộp thoại đang mở.
     const chosen = list.filter((machine) => selected.has(machine.id)).map((machine) => machineById(machine.id)).filter(Boolean);
-    if (await exportReport(chosen, submit)) dialog.close();
+    // Mọi máy đã chọn cùng một nhóm thì file mang tên nhóm. Chọn riêng một máy thì vẫn theo tên máy.
+    const used = groups.filter((group) => group.items.some((machine) => selected.has(machine.id)));
+    const byGroup = used.length === 1 && used[0].key && (chosen.length > 1 || pickedGroups.has(used[0]));
+    if (await exportReport(chosen, submit, byGroup ? used[0].name : "")) dialog.close();
   };
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);

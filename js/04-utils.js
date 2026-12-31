@@ -207,8 +207,9 @@ function canChangeTaskPriority(task) {
   return Boolean(currentUser && task);
 }
 
+// Công việc đã 100% vẫn sửa được tiến độ; ai không được mở lại công việc đã đóng thì cũng không sửa được tiến độ của nó.
 function canUpdateTaskProgress(task) {
-  return Boolean(task && !isTaskFinished(task) && canEditTaskNotes(task) && canChangeTaskStatus(task, "doing"));
+  return Boolean(task && canEditTaskNotes(task) && canChangeTaskStatus(task, "doing"));
 }
 
 function canDeleteTask(task) {

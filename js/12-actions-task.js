@@ -193,6 +193,7 @@ async function updateTaskProgress(id, value) {
     render();
     return;
   }
+  if (isTaskFinished(task) && progress === 100) return; // công việc đã đóng giữ nguyên trạng thái Đóng
   applyTaskProgress(task, progress);
   renderWhenIdle();
   await saveData();
@@ -216,12 +217,14 @@ async function saveTaskModal(id) {
     return;
   }
   const progressChanged = progress !== undefined && progress !== taskProgress(t);
+  let statusChanged = false;
   const statusEl = document.getElementById("m-status");
   if (statusEl) {
     const newStatus = statusEl.value;
     if (newStatus && newStatus !== t.status) {
       if (canChangeTaskStatus(t, newStatus)) {
         applyTaskStatus(t, newStatus);
+        statusChanged = true;
       }
     }
   }
@@ -250,7 +253,8 @@ async function saveTaskModal(id) {
     const notesEl = document.getElementById("m-notes");
     if (notesEl) t.notes = notesEl.value;
   }
-  if (progressChanged && !isTaskFinished(t)) applyTaskProgress(t, progress);
+  // Vừa chọn Hoàn thành hoặc Đóng thì theo trạng thái đã chọn, còn lại trạng thái theo tiến độ vừa nhập.
+  if (progressChanged && !(statusChanged && isTaskFinished(t))) applyTaskProgress(t, progress);
   const priority = document.getElementById("m-priority")?.value;
   if (canChangeTaskPriority(t) && Object.hasOwn(PRIORITY, priority)) t.priority = priority;
   taskModalId = null;
