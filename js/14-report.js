@@ -67,6 +67,15 @@ function reportDates(items) {
 // Ngày giao hàng, và Tachiai khi máy chưa có công việc Tachiai: web không có %, nên chỉ ghi 100% khi máy đã xong.
 const reportDateRow = (machine, date) => ({ start: date, end: date, symbol: "", percent: machine.completed ? 100 : null });
 
+// Cột 問題点 lấy ghi chú của các công việc trong dòng. Dòng có nhiều công việc thì ghi tên công việc trước từng ghi chú.
+function reportNotes(items) {
+  // Hai bộ phận có công việc trùng tên trong cùng dòng thì ghi thêm bộ phận.
+  const label = (task) => task.title + (items.some((other) => other !== task && other.title === task.title && other.departmentId !== task.departmentId)
+    ? ` (${departmentById(task.departmentId)?.name || ""})` : "");
+  return items.filter((task) => (task.notes || "").trim())
+    .map((task) => (items.length > 1 ? `${label(task)}: ` : "") + task.notes.trim().replace(/\r\n?/g, "\n")).join("\n");
+}
+
 // Lấy công việc của cả hai bộ phận. Dòng thiếu ngày hoặc thiếu % được định dạng có điều kiện của file mẫu tô đỏ.
 function reportMachineRows(machine, today) {
   const groups = {};
@@ -88,7 +97,7 @@ function reportMachineRows(machine, today) {
     const tachiai = Number(row) === REPORT_TACHIAI_ROW ? machine.machineTestDate || "" : "";
     const items = reportRowTasks(all).map((task) => tachiai
       ? { ...task, startDate: task.startDate || tachiai, deadline: taskDueDate(task) || tachiai } : task);
-    rows[row] = { ...reportDates(items), symbol: reportSymbol(items, today), percent: machineProgress(items).percent };
+    rows[row] = { ...reportDates(items), symbol: reportSymbol(items, today), percent: machineProgress(items).percent, notes: reportNotes(items) };
   }
   return rows;
 }

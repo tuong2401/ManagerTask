@@ -127,6 +127,7 @@ Nút **Report** có ở Trang chủ, ở **Danh sách đơn hàng** của mỗi 
 - Một máy: tên file là tên đơn hàng. Nhiều máy: `Report_All_YYYYMMDD.xlsx`.
 - Mỗi máy hai sheet: `<Số PO>` và `<Số PO>工程表`. Máy chưa có Số PO dùng mã Tazmo, rồi mã Facility, rồi tên máy. Tên trùng được thêm (2), (3).
 - Dòng thiếu ngày bắt đầu, ngày kết thúc, hoặc đã tới hạn mà thiếu % được tô chữ đỏ, và tự về màu đen khi nhập đủ. Hạng mục không áp dụng thì nhập `-` vào ô ngày.
+- Cột 問題点 lấy ô Ghi chú của các công việc trong dòng đó. Dòng có nhiều công việc thì ghi tên công việc trước từng ghi chú. Ghi chú dài được xuống dòng, dòng tự cao thêm và sheet vẫn in trên một trang.
 - Lịch 工程表 bắt đầu từ tháng có ngày sớm nhất của máy.
 
 Dòng của mẫu ← công việc trên web. Tab có một mục khai báo ở `REPORT_TAB_ROWS` (`js/14-report.js`): mọi công việc trong tab vào cùng dòng. Tab có nhiều mục dùng `reportRow` của công việc có sẵn, nhận theo id nên đổi tên vẫn đúng dòng.
